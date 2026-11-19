@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CopyPro</title>
+<link rel="stylesheet" href="app.css">
+<script>
+/* apply the saved theme before first paint */
+(function(){var m="glass";try{m=localStorage.getItem("copypro.theme")||"glass"}catch(e){}
+var d=m==="dark"||(m==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+document.documentElement.setAttribute("data-theme",m==="glass"?"glass":d?"dark":"light");})();
+</script>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <img src="icon.png" alt="" width="34" height="34">
+    <div><b>CopyPro</b><small id="tagline"></small></div>
+  </div>
+  <button class="btn primary" id="importBtn"></button>
+  <button class="btn" id="dropBtn"></button>
+  <nav class="tabs" id="tabs">
+    <button data-tab="dashboard"></button>
+    <button data-tab="files"></button>
+    <button data-tab="ids"></button>
+    <button data-tab="print"></button>
+    <button data-tab="log"></button>
+  </nav>
+  <div class="side-foot">
+    <span id="simBadge" class="badge warn hidden"></span>
+    <button class="btn" id="setBtn"></button>
+    <div class="seg" id="themeSeg"></div>
+    <button class="btn ghost" id="langBtn"></button>
+  </div>
+</aside>
+<main id="view" class="view"></main>
+<div id="dropOverlay" class="drop-overlay hidden"><div><div class="drop-ico">⇪</div><b id="dropText"></b></div></div>
+<div id="drawerBg" class="drawer-bg hidden"></div>
+<aside id="drawer" class="drawer hidden"></aside>
+<div id="modalRoot"></div>
+<div id="toasts" class="toasts"></div>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/SplitText.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

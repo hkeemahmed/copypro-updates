@@ -1,0 +1,8 @@
+pymupdf>=1.24
+pywebview>=5.0
+pystray>=0.19
+Pillow>=10
+pywin32>=306
+segno>=1.6
+opencv-python-headless>=4.8
+pillow-heif>=0.18

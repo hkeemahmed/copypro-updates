@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14788c">
+<link rel="icon" href="/icon.png">
+<title>إرسال ملفات للطباعة</title>
+<style>
+@font-face { font-family: "ZainPC"; src: url("/fonts/ZainPC.ttf") format("truetype"); font-display: swap; }
+:root { --bg: #f3f5f8; --panel: #fff; --line: #e1e6ec; --text: #17202b; --dim: #667386; --accent: #14788c; --accent2: #e3f2f5;
+  --ok: #1f8a4c; --ok-bg: #e4f5ea; --err: #c0362c; --err-bg: #fde8e6; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0f1420; --panel: #171e2c; --line: #2a3447; --text: #e7ecf3; --dim: #93a0b4;
+  --accent: #3cb6cc; --accent2: #173540; --ok: #4cc07a; --ok-bg: #163324; --err: #ff7468; --err-bg: #3d1a18; color-scheme: dark; } }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "ZainPC", Tahoma, sans-serif; }
+main { max-width: 520px; margin: 0 auto; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
+header { text-align: center; margin: 8px 0 18px; }
+header img { width: 64px; height: 64px; border-radius: 16px; }
+h1 { font-size: 22px; margin: 8px 0 2px; }
+.dim { color: var(--dim); font-size: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+label.name span { display: block; font-size: 14px; color: var(--dim); margin-bottom: 6px; font-weight: 700; }
+input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font: inherit; color: inherit; background: var(--bg); }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pick label { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 8px; border-radius: 16px; cursor: pointer;
+  border: 2px dashed var(--accent); background: var(--accent2); color: var(--accent); font-weight: 700; text-align: center; }
+.pick label span { font-size: 32px; }
+.pick input { display: none; }
+.bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin-top: 10px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.done { list-style: none; padding: 0; margin: 0; }
+.done li { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.done li:last-child { border-bottom: 0; }
+.done b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; text-align: start; font-weight: 400; }
+.ok { color: var(--ok); } .err { color: var(--err); }
+.msg { border-radius: 12px; padding: 12px; text-align: center; font-weight: 700; }
+.msg.ok { background: var(--ok-bg); } .msg.err { background: var(--err-bg); }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="/icon.png" alt=""><h1>إرسال ملفات للطباعة</h1><p class="dim">ملفاتك توصل لحاسبة المحل مباشرة</p></header>
+  <section class="card">
+    <label class="name"><span>اسمك (حتى يعرف المحل ملفاتك)</span><input type="text" id="who" maxlength="40" autocomplete="name" placeholder="مثلاً: أحمد"></label>
+  </section>
+  <section class="card">
+    <div class="pick">
+      <label><span>📷</span>تصوير ورقة<input type="file" id="cam" accept="image/*" capture="environment"></label>
+      <label><span>📎</span>اختيار ملفات<input type="file" id="files" multiple
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,.doc,.docx,.rtf,.odt,.txt,.xls,.xlsx,.csv,.ods,.ppt,.pptx,.pps,.ppsx,.odp,image/*,application/pdf"></label>
+    </div>
+    <p class="dim" style="margin:10px 0 0">PDF، صور، Word، Excel، PowerPoint — حتى 60 MB للملف</p>
+    <div id="prog" class="hidden"><p id="progTxt" class="dim" style="margin:12px 0 0"></p><div class="bar"><i id="progBar"></i></div></div>
+  </section>
+  <p id="msg" class="msg hidden"></p>
+  <section class="card hidden" id="sentBox"><ul class="done" id="sent"></ul></section>
+</main>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ERR = { drop_off: "الرابط غير فعّال. اطلب الرمز الجديد من المحل", too_many: "أرسلت ملفات كثيرة بسرعة، انتظر دقيقة",
+  file_too_big: "الملف كبير جداً", unsupported_type: "نوع الملف غير مدعوم", invalid_pdf: "الملف تالف", invalid_image: "الصورة تالفة",
+  invalid_file: "الملف تالف", office_failed: "تعذّر قراءة الملف", net: "انقطع الاتصال. تأكد أنك على واي فاي المحل" };
+const MAX = 60 * 1024 * 1024;
+try { $("#who").value = localStorage.getItem("who") || ""; } catch (_) {}
+$("#who").addEventListener("change", () => { try { localStorage.setItem("who", $("#who").value.trim()); } catch (_) {} });
+const say = (text, ok) => { const m = $("#msg"); m.textContent = text; m.className = "msg " + (ok ? "ok" : "err"); };
+const toB64 = (f) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = bad; r.readAsDataURL(f); });
+
+async function send(list) {
+  if (!list.length) return;
+  const who = $("#who").value.trim();
+  $("#prog").classList.remove("hidden");
+  let ok = 0;
+  for (const [i, f] of list.entries()) {
+    $("#progTxt").textContent = `يرسل ${i + 1} من ${list.length}: ${f.name}`;
+    $("#progBar").style.width = Math.round((i / list.length) * 100) + "%";
+    let res;
+    if (f.size > MAX) res = { ok: false, error: "file_too_big" };
+    else {
+      try {
+        const r = await fetch(location.pathname.replace(/\/$/, "") + "/upload", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: f.name || "photo.jpg", customer: who, b64: await toB64(f) }) });
+        res = await r.json();
+      } catch (_) { res = { ok: false, error: "net" }; }
+    }
+    if (res.ok) ok++;
+    $("#sentBox").classList.remove("hidden");
+    $("#sent").insertAdjacentHTML("afterbegin", `<li><span class="${res.ok ? "ok" : "err"}">${res.ok ? "✓" : "✕"}</span><b>${esc(f.name)}</b>
+      <span class="dim">${res.ok ? "وصل" : esc(ERR[res.error] || res.error)}</span></li>`);
+    if (res.error === "drop_off") break;
+  }
+  $("#progBar").style.width = "100%";
+  setTimeout(() => $("#prog").classList.add("hidden"), 1200);
+  if (ok) say(`✓ وصل ${ok} ملف للمحل${who ? " باسم " + who : ""}`, true);
+  else say("لم يصل أي ملف", false);
+}
+for (const id of ["cam", "files"]) $("#" + id).onchange = (e) => { send([...e.target.files]); e.target.value = ""; };
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# build output: remade by build.ps1
+dist/
+build/
+__pycache__/
+*.pyc
+# agent workspace and old backups (copies of dist)
+.superpowers/
