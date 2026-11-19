@@ -508,7 +508,8 @@ async function viewIds() {
   </section>
   <div class="ids-grid">
     <section class="card"><h3>${t("id_photos")}</h3><p class="dim">${t("id_photos_hint")}</p>
-      <div class="id-pick">${imgs.map((f) => `<button class="id-ph" data-fid="${f.id}" title="${esc(f.name)}"><img data-thumb="${f.id}" alt=""><small>${esc(f.name)}</small></button>`).join("")
+      <div class="id-pick">${imgs.map((f) => `<div class="id-ph-w"><button class="id-ph" data-fid="${f.id}" title="${esc(f.name)}"><img data-thumb="${f.id}" alt=""><small>${esc(f.name)}</small></button>
+          <button class="id-ph-del" data-del="${f.id}" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></div>`).join("")
         || `<div class="empty">${t("id_no_photos")}</div>`}</div></section>
     <section class="card"><h3>${t("id_cards")}</h3><div id="idRows"></div></section>
     <section class="card"><div class="row"><h3 class="grow">${t("id_preview")}</h3>
@@ -548,6 +549,11 @@ async function viewIds() {
     go("print");
   });
   $$(".id-ph").forEach((b) => (b.onclick = () => { idQ = idQ.then(() => idBusy(b, () => idAdd(+b.dataset.fid))); }));
+  // same delete as the Files tab (store.delete_files); cards already cut from the photo keep working
+  $$(".id-ph-del").forEach((b) => (b.onclick = async () => {
+    if (!(await confirmBox(t("sel_delete_q", { n: 1 }), t("delete")))) return;
+    try { await api("delete_files", [+b.dataset.del]); viewIds(); } catch (e) { fail(e); }
+  }));
   idDrawRows();
   await idDrawPages();
 }
