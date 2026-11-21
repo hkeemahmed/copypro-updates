@@ -6,7 +6,7 @@ $work = Join-Path $env:TEMP "copypro-build"
 
 # PyMuPDF's optional AI layout add-on (onnxruntime, lxml, ...) is never used (see core/__init__.py): keep it out.
 python -m PyInstaller "$PSScriptRoot\app.py" --name CopyPro --noconfirm --windowed --onedir `
-    --icon "$PSScriptRoot\web\icon.ico" --add-data "$PSScriptRoot\web;web" `
+    --icon "$PSScriptRoot\web\icon.ico" --add-data "$PSScriptRoot\web;web" --add-data "$PSScriptRoot\models;models" `
     --exclude-module onnxruntime --exclude-module pymupdf.layout --exclude-module pymupdf4llm `
     --exclude-module lxml --exclude-module cryptography `
     --hidden-import pillow_heif `

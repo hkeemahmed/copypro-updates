@@ -23,7 +23,7 @@ TEMP_EXT = {".part", ".crdownload", ".tmp", ".download", ".partial"}
 HOME = Path.home()
 DEFAULTS = {
     "lang": "ar",
-    "theme": "glass",
+    "theme": "light",
     "telegram_watch": False,
     "telegram_folder": str(HOME / "Downloads" / "Telegram Desktop"),
     "telegram_since": 0,

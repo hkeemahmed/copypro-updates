@@ -208,6 +208,17 @@ def test_layout_spacing():
     expect_error("bad_value", idcards.layout, one, idcards.DEFAULT_SIZES, {"margin": "x", "gap": 4})
 
 
+def test_layout_split():
+    cards = [{"kind": "unified", "front": "f", "back": "b"}] * 3 + [{"kind": "unified", "front": "f", "back": None}]
+    fronts, backs = idcards.layout(cards, idcards.DEFAULT_SIZES, split=True)
+    assert [s["side"] for s in fronts] == ["front"] * 4 and [s["card"] for s in backs] == [0, 1, 2]
+    for f, b in zip(fronts, backs):   # two-sided, long edge: each back sits exactly behind its front
+        assert b["y"] == f["y"] and abs(b["x"] - (210 - f["x"] - f["w"])) < 1e-9
+    assert fronts[0]["x"] > fronts[1]["x"]   # first card on the right
+    many = idcards.layout([cards[0]] * 21, idcards.DEFAULT_SIZES, split=True)
+    assert [len(p) for p in many] == [10, 10, 10, 10, 1, 1]   # 2 columns x 5 rows a sheet, each sheet followed by its backs
+
+
 def test_tune():
     im = Image.new("RGB", (400, 250), (100, 100, 100))
     im.paste((0, 0, 0), (0, 0, 400, 12))                       # a dark line left on the top edge
@@ -321,12 +332,88 @@ def test_api_roundtrip(tmp):
     f = api.id_pdf(pages, {"0": {"front": d["path"]}})
     assert f["ok"] and f["data"]["kind"] == "pdf", f
     assert api.id_pdf(pages, {"0": {"front": "C:/Windows/win.ini"}})["error"] == "bad_choice"
+    j = api.id_jpg(pages + [pages[0]], {"0": {"front": d["path"]}})
+    assert j["ok"] and [x["kind"] for x in j["data"]] == ["image", "image"], j   # one picture per sheet
+    assert api.id_jpg(pages, {"0": {"front": "C:/Windows/win.ini"}})["error"] == "bad_choice"
+    assert "face" in d
     _, true = synth(w=1600, h=1200, angle=10)    # a thumb over a corner: a rough guess, never auto
     a = np.asarray(img).copy()
     cv2.circle(a, (int(true[1][0]), int(true[1][1])), 90, (230, 230, 220), -1)
     Image.fromarray(a).save(tmp / "thumb.jpg")
     g = api.id_card(st.import_path(tmp / "thumb.jpg")["file"]["id"], "unified")["data"]
     assert g["auto"] is False and g["corners"] != idcards.default_corners(img), g["corners"]
+
+
+def test_cleanup_filters():
+    import time
+    rng = np.random.default_rng(1)
+    base = np.full((1276, 2031, 3), (225, 228, 232), np.uint8)
+    cv2.putText(base, "ID 1234567890", (100, 600), cv2.FONT_HERSHEY_SIMPLEX, 4, (20, 20, 20), 12)
+    # glare: a burnt-out spot over the text is filled from the card around it, the rest untouched
+    g = base.copy()
+    cv2.circle(g, (1500, 300), 60, (255, 255, 255), -1)
+    out = np.asarray(idcards.deglare(Image.fromarray(g)))
+    assert out[300, 1500].max() < 245 and np.array_equal(out[1000, 200], g[1000, 200])
+    white = Image.new("RGB", (400, 300), (255, 255, 255))
+    assert idcards.deglare(white) is white                      # a white photo is the card, not glare
+    # noise: speckle goes, the text stays dark
+    noisy = np.clip(base + rng.normal(0, 14, base.shape), 0, 255).astype(np.uint8)
+    t = time.time()
+    clean = np.asarray(idcards.denoise(Image.fromarray(noisy))).astype(np.float32)
+    assert time.time() - t < 1.5, "denoise too slow"
+    assert clean[900:1200, 200:1800].std() < .6 * noisy[900:1200, 200:1800].astype(np.float32).std()
+    assert clean[560:600, 150:300].min() < 80
+    # white balance: a yellow shop-light cast on the paper is made neutral
+    yellow = Image.fromarray(np.clip(base * np.array([1.05, 1.0, .8]), 0, 255).astype(np.uint8))
+    m = np.asarray(idcards.white_balance(yellow))[900:1200, 200:1800].reshape(-1, 3).mean(axis=0)
+    assert m.max() - m.min() < 6, m
+    assert idcards.face_score(Image.fromarray(base)) < .5      # a card side with no photo: no face
+    for mode in idcards.ENHANCE:
+        assert idcards.enhance(Image.fromarray(noisy), mode).size == (2031, 1276)
+
+
+def test_turns(tmp):
+    # an upright side (turned 90/270) gets an upright slot; side by side still fits on A4
+    one = [{"kind": "unified", "front": "f", "back": "b", "turn": {"front": 90, "back": 0}}]
+    f, b = sorted(idcards.layout(one, idcards.DEFAULT_SIZES)[0], key=lambda s: s["side"] != "front")
+    assert (f["w"], f["h"]) == (54, 86) and (b["w"], b["h"]) == (86, 54) and f["x"] + f["w"] <= 205 and b["x"] >= 5
+    rows = idcards.layout(one * 3, idcards.DEFAULT_SIZES)[0]
+    ys = sorted({s["y"] for s in rows})
+    assert all(b - a >= 86 for a, b in zip(ys, ys[1:])), ys      # rows as tall as the upright side: no overlap
+    fronts, backs = idcards.layout(one * 2, idcards.DEFAULT_SIZES, split=True)
+    assert all((s["w"], s["h"]) == (54, 86) for s in fronts) and all((s["w"], s["h"]) == (86, 54) for s in backs)
+    # the cut side image itself is turned: 90 makes it upright
+    import app
+    st = Store(tmp / "turn")
+    api = app.Api(st, None)
+    img, _ = synth(w=1600, h=1200, angle=10)
+    img.save(tmp / "turn.jpg")
+    fid = st.import_path(tmp / "turn.jpg")["file"]["id"]
+    d = api.id_card(fid, "unified")["data"]
+    for turn, upright in ((90, True), (180, False), (270, True), (True, False)):
+        r = api.id_card(fid, "unified", d["corners"], turn)["data"]
+        with Image.open(r["path"]) as im:
+            assert (im.height > im.width) == upright, (turn, im.size)
+    assert api.id_card(fid, "unified", d["corners"], 45)["error"] == "bad_value"
+
+
+def test_ai_models(tmp):
+    img, true = synth(w=1600, h=1200, angle=10)
+    q = idcards.ai_corners(img)
+    assert q is not None and all(np.hypot(*np.subtract(p, t)) < 3 for p, t in zip(q, idcards.order_corners(true))), q
+    a = np.asarray(img).copy()
+    cv2.circle(a, (int(true[1][0]), int(true[1][1])), 90, (230, 230, 220), -1)   # a thumb over a corner
+    assert idcards.ai_corners(Image.fromarray(a)) is None        # never a confident wrong corner
+    # a model file missing (a broken install): everything still works, without the model
+    saved, idcards.MODELS = idcards.MODELS, tmp / "no-models"
+    idcards._nets.clear()
+    try:
+        assert idcards.ai_corners(img) is None and idcards.face_score(img) == 0.0
+        corners, sure = idcards.detect(img)
+        assert sure and all(np.hypot(*np.subtract(p, t)) < 3 for p, t in zip(corners, idcards.order_corners(true)))
+    finally:
+        idcards.MODELS = saved
+        idcards._nets.clear()
 
 
 def test_heic(tmp):
@@ -353,6 +440,10 @@ def test_all():
     test_layout_passport_and_mixed()
     test_layout_wide_two_sided_stacks()
     test_layout_spacing()
+    test_layout_split()
+    test_cleanup_filters()
+    test_ai_models(tmp)
+    test_turns(tmp)
     test_tune()
     test_heic(tmp)
     test_match_original()

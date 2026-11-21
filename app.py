@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import winreg
 from pathlib import Path
@@ -363,8 +364,10 @@ class Api:
 
     @staticmethod
     def _jpeg_url(im, side):
-        im = im.copy()
-        im.thumbnail((side, side))
+        from PIL import Image
+        k = side / max(im.size)
+        if k < 1:   # reducing_gap: shrink by whole steps first, far faster than a full-quality resize of 12 MP
+            im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.Resampling.BICUBIC, reducing_gap=2)
         buf = io.BytesIO()
         im.convert("RGB").save(buf, "JPEG", quality=85)
         return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
@@ -372,8 +375,12 @@ class Api:
     @api_call
     def id_card(self, fid, kind, corners=None, flip=False, enhance="light", tone=None, trim=0):
         """Cut one side of a card out of an imported photo. corners=None: find them; else the user's 4 corners.
+        flip: how far the side is turned clockwise, 0/90/180/270 (True = 180, the older form).
         tone: [brightness, contrast, colour] in % (100 = as is); trim: mm shaved off each edge."""
         from core import idcards   # OpenCV is heavy: loaded on first use, not at startup
+        turn = 180 if flip is True else int(flip or 0) % 360
+        if turn not in idcards.TURNS:
+            raise AppError("bad_value", "turn")
         sizes = self._store.settings()["id_sizes"]
         if kind not in sizes or enhance not in idcards.ENHANCE:
             raise AppError("bad_choice", str(kind))
@@ -381,7 +388,8 @@ class Api:
         if not f or f["kind"] != "image":
             raise AppError("need_images")
         img = idcards.load_image(f["path"])
-        if corners is None:   # auto=False: a rough guess or nothing found, the owner checks the corners
+        first = corners is None
+        if first:   # auto=False: a rough guess or nothing found, the owner checks the corners
             corners, auto = idcards.detect(img)
         else:
             corners, auto = idcards.order_corners(corners), False
@@ -391,18 +399,19 @@ class Api:
         w, h, _ = sizes[kind]
         tone = list(tone or idcards.TONE)
         raw = idcards.warp(img, corners, w, h)
+        face = idcards.face_score(raw) if first else None   # which side has the holder's photo (front/back order)
         issues = idcards.quality(img, corners if found else None, raw, w)   # judged on the photo, before any touch-up
         card = idcards.tune(idcards.enhance(raw, enhance), tone, trim)
-        if flip:
-            card = card.rotate(180)
+        if turn:
+            card = card.rotate(-turn, expand=True)   # PIL turns counter-clockwise; 90/270 make it upright
         key = abs(hash((str(corners), w, h, str(tone), float(trim))))
-        out = self._ids_dir() / f"{int(fid)}-{kind}-{int(bool(flip))}-{enhance}-{key}.png"
-        card.save(out)
+        out = self._ids_dir() / f"{int(fid)}-{kind}-{turn}-{enhance}-{key}.png"
+        card.save(out, compress_level=1)   # a working file read back once for the PDF: speed over size
         k = 900 / max(img.size)
-        return {"fid": int(fid), "kind": kind, "flip": bool(flip), "enhance": enhance, "tone": tone,
+        return {"fid": int(fid), "kind": kind, "turn": turn, "flip": turn == 180, "enhance": enhance, "tone": tone,
                 "trim": float(trim), "path": str(out),
                 "corners": corners, "auto": auto, "issues": issues, "src": self._jpeg_url(img, 900),
-                "src_scale": min(1.0, k), "thumb": self._jpeg_url(card, 400)}
+                "src_scale": min(1.0, k), "thumb": self._jpeg_url(card, 400), "face": face}
 
     @api_call
     def id_corners(self, fid, corners=None):
@@ -420,13 +429,36 @@ class Api:
         return {"corners": idcards.refine(img, corners), "sure": False, "found": True}
 
     @api_call
-    def id_layout(self, cards):
+    def id_layout(self, cards, split=False):
         from core import idcards
         s = self._store.settings()
-        return idcards.layout(cards, s["id_sizes"], s["id_spacing"], s["id_front"])
+        return idcards.layout(cards, s["id_sizes"], s["id_spacing"], s["id_front"], bool(split))
+
+    @api_call
+    def id_jpg(self, pages, images, gray=False):
+        """The sheets as JPG pictures (300 dpi, one per sheet) for a customer who wants them on the phone."""
+        import pymupdf
+        tmp = self._ids_dir() / "sheets.pdf"
+        self._id_build(pages, images, gray, tmp)
+        out = []
+        try:
+            with pymupdf.open(str(tmp)) as doc:
+                for page in doc:
+                    path = self._store.new_output_path("هويات.jpg")
+                    pix = page.get_pixmap(dpi=300, colorspace=pymupdf.csGRAY if gray else pymupdf.csRGB)
+                    pix.save(str(path), jpg_quality=92)
+                    out.append(self._store.add_output(path))
+        finally:
+            tmp.unlink(missing_ok=True)
+        return out
 
     @api_call
     def id_pdf(self, pages, images, gray=False):
+        out = self._store.new_output_path("هويات.pdf")
+        self._id_build(pages, images, gray, out)
+        return self._store.add_output(out)
+
+    def _id_build(self, pages, images, gray, out):
         from core import idcards
         root = self._ids_dir().resolve()
         imgs = {}
@@ -435,9 +467,7 @@ class Api:
                 if p and Path(p).resolve().parent != root:   # only cards this tab made, never an arbitrary path
                     raise AppError("bad_choice", side)
             imgs[int(card)] = sides
-        out = self._store.new_output_path("هويات.pdf")
         idcards.build_pdf(pages, imgs, out, cut_lines=self._store.settings()["id_cut_lines"], gray=bool(gray))
-        return self._store.add_output(out)
 
     # ----- printing -----
     @api_call
@@ -586,6 +616,15 @@ def main():
         return True
 
     window.events.closing += on_closing
+
+    def warm_up():   # OpenCV takes ~1-3 s to load: done quietly once the window is up, so «الهويات» answers at once
+        time.sleep(4)
+        try:
+            from core import idcards
+            idcards.warm()
+        except Exception:
+            traceback.print_exc()
+    threading.Thread(target=warm_up, daemon=True).start()
     webview.start(tray.start, gui="edgechromium", debug="--debug" in sys.argv, private_mode=False,
                   storage_path=str(HOME / "webview"))
 

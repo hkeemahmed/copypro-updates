@@ -242,16 +242,100 @@ def _pick(scored):
 
 def detect(img):
     """(corners, sure). sure=False: only a suggestion (a thumb on a corner, a busy table, a soft edge): worth showing,
-    but the owner must check it. (None, False): nothing card-like."""
+    but the owner must check it. (None, False): nothing card-like.
+    The card-cutout model (ai_corners) goes first: 0.3 s, and it finds a white card on a white table. The edge search
+    (up to ~1.5 s) runs only when the model is missing or sees no clean card shape."""
+    ai = ai_corners(img)
+    if ai is not None:
+        return ai, True
     scored, k = _candidates(img)
+    if scored:
+        score, weakest, clean, q = _pick(scored)
+        if score >= SURE_SCORE and weakest >= SIDE_MIN and clean:
+            corners = (_ordered(q) + .5) / k - .5                   # pixel centres, back to the full photo
+            return order_corners(refine(img, corners)), True
     if not scored:
         return None, False
-    score, weakest, clean, q = _pick(scored)
-    sure = score >= SURE_SCORE and weakest >= SIDE_MIN and clean
-    corners = (_ordered(q) + .5) / k - .5                           # pixel centres, back to the full photo
-    if sure:
-        corners = np.float32(refine(img, corners))
-    return order_corners(corners.tolist()), sure
+    return order_corners(((_ordered(q) + .5) / k - .5).tolist()), False
+
+
+# ----- local AI models (models/, run by OpenCV; nothing leaves the PC) -----
+MODELS = Path(__file__).resolve().parent.parent / "models"   # next to core/, also inside the built app (_internal)
+SEG_SIZE = 192          # u2netp input: 99.5 % the same cut-out as at its native 320 px, 3x faster
+AI_IOU = .96            # least overlap of the found card with the model's cut-out (see ai_corners)
+_nets, _net_lock = {}, __import__("threading").Lock()        # an OpenCV Net is not safe to run from two threads
+
+
+def _net(name):
+    """The model loaded once; None when its file is missing (the app then works as before, without it)."""
+    if name not in _nets:
+        path = MODELS / name
+        try:
+            if name.startswith("face"):
+                _nets[name] = cv2.FaceDetectorYN.create(str(path), "", (320, 320), .6) if path.exists() else None
+            else:
+                _nets[name] = cv2.dnn.readNetFromONNX(str(path)) if path.exists() else None
+        except cv2.error:
+            _nets[name] = None
+    return _nets[name]
+
+
+def ai_corners(img):
+    """The card's corners from the u2netp cut-out model, snapped onto the real edges (refine); None if no clean card shape."""
+    with _net_lock:
+        net = _net("u2netp.onnx")
+        if net is None:
+            return None
+        a = np.asarray(img.convert("RGB"))
+        x = cv2.resize(a, (SEG_SIZE, SEG_SIZE), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        x = ((x - (.485, .456, .406)) / (.229, .224, .225)).transpose(2, 0, 1)[None].astype(np.float32)
+        net.setInput(x)
+        m = net.forward()[0, 0]
+    m = (m - m.min()) / max(1e-6, float(m.max() - m.min()))
+    h, w = a.shape[:2]
+    mask = cv2.resize((m > .5).astype(np.uint8) * 255, (w, h), interpolation=cv2.INTER_LINEAR)
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not cnts:
+        return None
+    cn = cv2.convexHull(max(cnts, key=cv2.contourArea))
+    area = cv2.contourArea(cn)
+    if not .08 * w * h <= area <= .98 * w * h:
+        return None
+    for eps in (.01, .02, .03, .05):                            # the loosest fit that still gives 4 corners
+        q = cv2.approxPolyDP(cn, eps * cv2.arcLength(cn, True), True)
+        if len(q) == 4:
+            break
+    else:
+        return None
+    q = q.reshape(4, 2).astype(np.float32)
+    # 4 corners that do not cover the cut-out: not a card. A card's rounded corners cost ~7 %; a round blob ~36 %
+    if cv2.contourArea(q) < .88 * area:
+        return None
+    corners = order_corners(refine(img, q))
+    # the snapped card must match the cut-out: clean cards overlap >= 98.5 %, a thumb over a corner ~91 %.
+    # Below AI_IOU the photo goes to the edge search, which hands such cases to the owner to check.
+    poly = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(poly, [np.int32(np.round(corners))], 255)
+    fg = mask > 127
+    inside = poly > 0
+    if (fg & inside).sum() < AI_IOU * (fg | inside).sum():
+        return None
+    return corners
+
+
+def face_score(img):
+    """The YuNet face model's best confidence (0-1) on a card side: the front has the holder's photo, the back has none.
+    (Not used to turn cards: YuNet finds upside-down faces too, with wrong eye/mouth points, so 180° is left to «قلب».)"""
+    with _net_lock:
+        fd = _net("face_detection_yunet_2023mar.onnx")
+        if fd is None:
+            return 0.0
+        a = np.asarray(img.convert("RGB"))[:, :, ::-1]
+        k = 640 / max(a.shape[:2])
+        a = cv2.resize(a, (round(a.shape[1] * k), round(a.shape[0] * k)), interpolation=cv2.INTER_AREA)
+        fd.setInputSize((a.shape[1], a.shape[0]))
+        _, faces = fd.detect(a)
+    return 0.0 if faces is None else float(faces[:, -1].max())
 
 
 def _add_grabcut(small, cands, scored, edges):
@@ -414,11 +498,12 @@ def match_original(img):
     L, a, b = L8.astype(np.float32), a.astype(np.float32), b.astype(np.float32)
     # 1. even light: a hand or phone shadow and light falloff lifted to the brightest paper level
     paper = np.maximum(_paper_light(L8), 1)
-    L = L * (np.percentile(paper, 90) / paper)
+    # statistics from every 4th pixel each way: same numbers, ~16x less sorting on a 2.6 MP card
+    L = L * (np.percentile(paper[::4, ::4], 90) / paper)
     # 2. paper to the reference white, darkest ink to INK_L, a straight line in between
-    bg = L >= np.percentile(L, 55)
-    L = L * (REF_PAPER["L"] / max(1.0, float(np.median(L[bg]))))
-    lo = float(np.percentile(L, 1))
+    bg = L >= np.percentile(L[::4, ::4], 55)
+    L = L * (REF_PAPER["L"] / max(1.0, float(np.median(L[::4, ::4][bg[::4, ::4]]))))
+    lo = float(np.percentile(L[::4, ::4], 1))
     if lo > INK_L:
         L = INK_L + (L - lo) * (REF_PAPER["L"] - INK_L) / max(1.0, REF_PAPER["L"] - lo)
     L = np.clip(L, 0, 255)
@@ -435,18 +520,79 @@ def match_original(img):
     return Image.fromarray(cv2.cvtColor(out, cv2.COLOR_LAB2RGB))
 
 
+def deglare(img):
+    """Flash glare (burnt-out white spots) filled in from the card around them. Done on a half-size copy (fast),
+    only the glare pixels are replaced. A photo that is mostly white is left alone: that is the card, not glare."""
+    rgb = np.asarray(img.convert("RGB"))
+    mask = (rgb.min(axis=2) >= 250).astype(np.uint8)
+    share = mask.mean()
+    if share < .0005 or share > .25:
+        return img
+    mask = cv2.dilate(mask, np.ones((7, 7), np.uint8))      # the glare's soft rim too
+    h, w = mask.shape
+    small = cv2.resize(rgb, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+    fill = cv2.inpaint(small, cv2.resize(mask, (w // 2, h // 2), interpolation=cv2.INTER_NEAREST), 6, cv2.INPAINT_TELEA)
+    fill = cv2.resize(fill, (w, h), interpolation=cv2.INTER_CUBIC)
+    soft = cv2.GaussianBlur(mask.astype(np.float32), (0, 0), 2)[..., None]   # no hard seam at the edge
+    return Image.fromarray((rgb * (1 - soft) + fill * soft).astype(np.uint8))
+
+
+def denoise(img):
+    """Phone-photo noise out, text edges kept: colour speckle smoothed hard (on a quarter-size copy), the lightness
+    only lightly and edge-aware (bilateral). Well under a second at 600 dpi, unlike non-local means."""
+    lab = cv2.cvtColor(np.asarray(img.convert("RGB")), cv2.COLOR_RGB2LAB)
+    L, a, b = cv2.split(lab)
+    h, w = L.shape
+    def chroma(c):
+        s = cv2.medianBlur(cv2.resize(c, (max(1, w // 4), max(1, h // 4)), interpolation=cv2.INTER_AREA), 5)
+        return cv2.resize(s, (w, h), interpolation=cv2.INTER_LINEAR)
+    L = cv2.bilateralFilter(L, 5, 14, 5)
+    return Image.fromarray(cv2.cvtColor(cv2.merge([L, chroma(a), chroma(b)]), cv2.COLOR_LAB2RGB))
+
+
+def white_balance(img):
+    """A yellow/blue cast from the shop light taken out: the card's paper (bright, nearly grey pixels) made neutral.
+    Gains are capped so a card that really is tinted keeps its tint."""
+    img = img.convert("RGB")
+    rgb = np.asarray(img)[::4, ::4].astype(np.float32)   # the paper's colour from every 4th pixel: same answer, fast
+    v, s = rgb.max(axis=2), rgb.max(axis=2) - rgb.min(axis=2)
+    paper = (v >= np.percentile(v, 75)) & (s <= 60) & (v < 250)   # 60: a strong warm cast still counts as paper
+    if paper.sum() < 100:
+        return img
+    m = rgb[paper].mean(axis=0, dtype=np.float64)   # float32 sums of many pixels drift by several levels
+    gain = np.clip(m.mean() / np.maximum(m, 1), .8, 1.25)
+    # applied as a lookup table per channel: one pass over the image, no float copy of it
+    return img.point([min(255, round(i * g)) for g in gain for i in range(256)])
+
+
+def warm():
+    """Runs the whole cut once on a small blank photo: OpenCV sets up each function on its first call (~1-2 s),
+    so the owner's first real card does not pay for it. Called in the background at startup."""
+    img = Image.new("RGB", (800, 600), (90, 70, 50))
+    img.paste((235, 235, 230), (150, 150, 650, 450))
+    corners, _ = detect(img)
+    raw = warp(img, corners or default_corners(img), 86, 54)
+    quality(img, corners, raw, 86)
+    face_score(raw)
+    ai_corners(img)
+    for mode in ("original", "light", "shadow"):
+        enhance(raw, mode)
+
+
 def enhance(img, mode):
-    """light: keeps the card's colours, only lifts contrast; shadow: evens out a hand/phone shadow (may whiten the design);
-    original: the colours of a clean, new card (match_original)."""
+    """Every mode but "none" first takes out flash glare and phone noise (deglare, denoise).
+    light: keeps the card's colours, neutral white, lifts contrast; shadow: evens out a hand/phone shadow
+    (may whiten the design); original: the colours of a clean, new card (match_original)."""
     if mode not in ENHANCE:
         raise AppError("bad_choice", mode)
+    if mode == "none":
+        return img
+    img = denoise(deglare(img))
     if mode == "original":
         return match_original(img)
     if mode == "light":
-        return ImageEnhance.Sharpness(ImageOps.autocontrast(img.convert("RGB"), cutoff=1)).enhance(1.3)
-    if mode == "shadow":
-        return pdftools._clean_image(img, "shadow")
-    return img
+        return ImageEnhance.Sharpness(ImageOps.autocontrast(white_balance(img), cutoff=1)).enhance(1.4)
+    return pdftools._clean_image(white_balance(img), "shadow")
 
 
 def spacing(value=None):
@@ -486,25 +632,64 @@ def tune(img, tone=TONE, trim=0):
 FRONT = ("right", "left")   # where the front goes when both sides share a row (Arabic readers expect the right)
 
 
+TURNS = (0, 90, 180, 270)   # how far a card side is turned (clockwise); 90 / 270 stand it upright on the sheet
+
+
+def _dims(card, side, w, h):
+    """The slot (w, h) of one side: a side turned 90 or 270 degrees is upright, so its sides swap."""
+    return (h, w) if (card.get("turn") or {}).get(side, 0) in (90, 270) else (w, h)
+
+
 def _blocks(card, size, margin, gap, front="right"):
-    """Rows of one card as a block that never splits across pages: (height, [(side, dx, dy)])."""
+    """Rows of one card as a block that never splits across pages: (height, [(side, dx, dy, w, h)])."""
     w, h, sides = size
     back = card.get("back") if sides == 2 else None
-    if sides == 2 and 2 * w + gap <= PAGE_W - 2 * margin:     # side by side
+    fw, fh = _dims(card, "front", w, h)
+    bw, bh = _dims(card, "back", w, h) if back else (0, 0)
+    if back and fw + gap + bw <= PAGE_W - 2 * margin:          # side by side
+        x0 = (PAGE_W - (fw + gap + bw)) / 2
+        fx, bx = (x0 + bw + gap, x0) if front == "right" else (x0, x0 + fw + gap)
+        return max(fh, bh), [("front", fx, 0, fw, fh), ("back", bx, 0, bw, bh)]
+    if back:                                                    # too wide: back goes under the front
+        return fh + gap + bh, [("front", (PAGE_W - fw) / 2, 0, fw, fh), ("back", (PAGE_W - bw) / 2, fh + gap, bw, bh)]
+    if sides == 2 and 2 * w + gap <= PAGE_W - 2 * margin:      # front alone keeps its place in the pair's row
         x0 = (PAGE_W - (2 * w + gap)) / 2
-        fx, bx = (x0 + w + gap, x0) if front == "right" else (x0, x0 + w + gap)
-        slots = [("front", fx, 0)] + ([("back", bx, 0)] if back else [])
-        return h, slots
-    x0 = (PAGE_W - w) / 2                                       # too wide: back goes under the front
-    if back:
-        return 2 * h + gap, [("front", x0, 0), ("back", x0, h + gap)]
-    return h, [("front", x0, 0)]
+        return fh, [("front", x0 + w + gap if front == "right" else x0, 0, fw, fh)]
+    return fh, [("front", (PAGE_W - fw) / 2, 0, fw, fh)]
 
 
-def layout(cards, sizes, space=None, front="right"):
+def _split_pages(cards, idx, size, margin, gap, front):
+    """Fronts in a grid on one sheet, then their backs on the next sheet, mirrored left-right:
+    printed two-sided (long edge) each back lands exactly behind its front.
+    Grid cells fit the largest slot of these cards (an upright side makes cells taller); each slot is centred in its cell."""
+    w, h, sides = size
+    dims = [_dims(cards[i], s, w, h) for i in idx for s in ("front", "back")]
+    cw, ch = max(d[0] for d in dims), max(d[1] for d in dims)
+    cols = max(1, int((PAGE_W - 2 * margin + gap) // (cw + gap)))
+    rows = max(1, int((PAGE_H - 2 * margin + gap) // (ch + gap)))
+    x0 = (PAGE_W - (cols * cw + (cols - 1) * gap)) / 2
+    pages = []
+    for start in range(0, len(idx), cols * rows):
+        fronts, backs = [], []
+        for n, i in enumerate(idx[start:start + cols * rows]):
+            col = n % cols if front == "left" else cols - 1 - n % cols   # Arabic order: first card on the right
+            x, y = x0 + col * (cw + gap), margin + (n // cols) * (ch + gap)
+            sw, sh = _dims(cards[i], "front", w, h)
+            fronts.append({"card": i, "side": "front", "x": x + (cw - sw) / 2, "y": y + (ch - sh) / 2, "w": sw, "h": sh})
+            if sides == 2 and cards[i].get("back"):
+                sw, sh = _dims(cards[i], "back", w, h)
+                backs.append({"card": i, "side": "back", "x": PAGE_W - x - cw + (cw - sw) / 2, "y": y + (ch - sh) / 2, "w": sw, "h": sh})
+        pages.append(fronts)
+        if backs:
+            pages.append(backs)
+    return pages
+
+
+def layout(cards, sizes, space=None, front="right", split=False):
     """Default placements: pages of slots {card, side, x, y, w, h} in mm. Kinds never share a page.
     space: {margin, gap} in mm (the id_spacing setting); None = 5 mm margin, 4 mm gap.
-    front: "right" | "left", the front's place when both sides fit on one row (the id_front setting)."""
+    front: "right" | "left", the front's place when both sides fit on one row (the id_front setting).
+    split: fronts on one sheet and backs on the next (for two-sided printing), see _split_pages."""
     if front not in FRONT:
         raise AppError("bad_choice", str(front))
     space = spacing(space)
@@ -515,8 +700,11 @@ def layout(cards, sizes, space=None, front="right"):
         if kind not in sizes:
             raise AppError("bad_choice", kind)
         w, h, _ = sizes[kind]
-        if w > PAGE_W - 2 * margin or h > PAGE_H - 2 * margin:
-            raise AppError("bad_value", kind)                  # bigger than the page inside the margins
+        if max(w, h) > PAGE_W - 2 * margin or h > PAGE_H - 2 * margin:
+            raise AppError("bad_value", kind)                  # bigger than the page inside the margins, upright too
+        if split:
+            pages += _split_pages(cards, [i for i, c in enumerate(cards) if c["kind"] == kind], sizes[kind], margin, gap, front)
+            continue
         page, y = [], margin
         for i, c in enumerate(cards):
             if c["kind"] != kind:
@@ -525,7 +713,7 @@ def layout(cards, sizes, space=None, front="right"):
             if page and y + bh > PAGE_H - margin:
                 pages.append(page)
                 page, y = [], margin
-            page += [{"card": i, "side": side, "x": x, "y": y + dy, "w": w, "h": h} for side, x, dy in slots]
+            page += [{"card": i, "side": side, "x": x, "y": y + dy, "w": sw, "h": sh} for side, x, dy, sw, sh in slots]
             y += bh + gap
         if page:
             pages.append(page)
