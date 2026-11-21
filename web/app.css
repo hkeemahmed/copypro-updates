@@ -70,6 +70,8 @@ body { background: var(--bg); color: var(--text); font: 14px/1.5 "ZainPC", "Sego
 .statusbar .sb-sim { margin-inline-start: auto; color: var(--warn); font-weight: 600; }
 .sb-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-inline-end: 6px; vertical-align: 1px; background: var(--dim); }
 .sb-dot.ok { background: var(--ok); }
+.statusbar .sb-update { margin-inline-start: auto; border: 0; border-radius: 4px; padding: 2px 10px; background: var(--fill); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.statusbar .sb-sim + .sb-update { margin-inline-start: 12px; }
 .side #simBadge { display: none; }   /* shown in the status bar instead */
 .side .tabs-sep { height: 1px; background: var(--line); margin: 8px 6px; }
 .side-foot #dropBtn, .side-foot #setBtn { justify-content: flex-start; }

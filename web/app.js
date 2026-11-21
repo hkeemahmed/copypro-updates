@@ -161,6 +161,16 @@ const I18N = {
   qp_price_reset: ["رجوع للسعر المحسوب", "Back to the computed price"],
   qp_unit_face: ["الوجه بـ {p}", "{p} a side"], qp_unit_sheet: ["الورقة بـ {p}", "{p} a sheet"],
   grp_meta: ["{src} · {n} ملفات · {time}", "{src} · {n} files · {time}"], grp_meta_n: ["{n} ملفات · {time}", "{n} files · {time}"], grp_pick: ["تحديد الكل", "Pick all"], grp_unpick: ["إلغاء", "Unpick"],
+  upd_available: ["تحديث {v} متوفر", "Update {v} available"],
+  upd_q: ["تحديث CopyPro من {now} إلى {v}؟ البرنامج يتسكّر دقيقة ويرجع ينفتح لحاله.", "Update CopyPro from {now} to {v}? It closes for about a minute and opens again by itself."],
+  upd_busy: ["⚠ في طباعة شغّالة الآن. انتظر لحد ما تخلص قبل التحديث.", "⚠ Something is printing now. Wait until it finishes."],
+  upd_go: ["تحديث الآن", "Update now"], upd_downloading: ["جاري تنزيل التحديث والتحقق منه…", "Downloading and checking the update…"],
+  upd_closing: ["التحديث جاهز: البرنامج يتسكّر ويرجع ينفتح", "Update ready: CopyPro closes and opens again"],
+  upd_dev: ["التحديث نزل وتحقق، بس هذي نسخة تطوير فما يتثبّت", "Downloaded and checked; not installed in a development copy"],
+  update_offline: ["ما يوصل لخادم التحديثات (الإنترنت؟)", "Can't reach the update server (internet?)"],
+  update_bad_release: ["التحديث المنشور ناقص أو غير صحيح، ما ينزل", "The published update is incomplete or wrong; not installed"],
+  update_bad_file: ["ملف التحديث ما يطابق البصمة، رفضته وما ثبّته", "The update file does not match its checksum; refused"],
+  update_none: ["ماكو تحديث", "No update"],
   zoom: ["حجم الصفحات", "Page size"], zoom_in: ["تكبير الصفحات", "Bigger pages"], zoom_out: ["تصغير الصفحات", "Smaller pages"], wheel: ["عجلة الماوس", "mouse wheel"],
   resize_hint: ["اسحب لتكبير أو تصغير النافذة · ضغطتين ترجّعها لحجمها الأصلي", "Drag to resize · double-click resets"],
   sel_bar: ["الملفات المحددة", "Selected files"], merge_short: ["دمج", "Merge"], tab_printing: ["يطبع {d} من {n}", "Printing {d} of {n}"],
@@ -1638,7 +1648,29 @@ function drawStatus() {
   bar.innerHTML = `<span>${dot(ready > 0)}${t("sb_printers", { n: ready, all: real.length })}</span>
     <span>${dot(phone)}${t(phone ? "sb_phone_on" : "sb_phone_off")}</span>
     <span>${t("sb_queue", { n: live })}</span>
-    ${S.noPrinters || S.settings.simulate ? `<span class="sb-sim" title="${t("simulated_hint")}">${t("simulated")}</span>` : ""}`;
+    ${S.noPrinters || S.settings.simulate ? `<span class="sb-sim" title="${t("simulated_hint")}">${t("simulated")}</span>` : ""}
+    ${S.update ? `<button class="sb-update" id="sbUpdate">${mi("down")} ${t("upd_available", { v: esc(S.update.version) })}</button>` : ""}`;
+  $("#sbUpdate")?.addEventListener("click", installUpdate);
+}
+
+// ---------------------------------------------------------------- updates from GitHub (core/update.py)
+// checked shortly after start and every 6 hours; installing always asks first and warns while something prints
+async function checkUpdate() {
+  try { S.update = await api("update_check"); } catch (e) { S.update = null; }
+  drawStatus();
+}
+async function installUpdate() {
+  const u = S.update;
+  if (!u) return;
+  const busy = (S.jobs || []).some((j) => !["completed", "error", "cancelled"].includes(j.state));
+  const ok = await confirmBox(`${t("upd_q", { v: esc(u.version), now: esc(S.version) })}${busy ? `<p class="note">${t("upd_busy")}</p>` : ""}
+    ${u.notes ? `<p class="dim small" style="white-space:pre-line">${esc(u.notes)}</p>` : ""}`, t("upd_go"));
+  if (!ok) return;
+  toast(t("upd_downloading"), "", null, 60000);
+  try {
+    const r = await api("update_install");
+    toast(r.installed ? t("upd_closing") : t("upd_dev"), "ok", null, 8000);
+  } catch (e) { fail(e); }
 }
 
 // ---------------------------------------------------------------- print several files (each its own settings)
@@ -2616,6 +2648,8 @@ async function boot() {
   $("#dropBtn").onclick = openDrop;
   go("files");   // the workspace (files, preview, quick print) is where the day starts
   loadPrinters().then(refreshStatus).catch(() => {});
+  setTimeout(checkUpdate, 15000);                 // after start-up work, not during it
+  setInterval(checkUpdate, 6 * 3600 * 1000);
   pollLoop();
 }
 if (window.pywebview?.api) boot();

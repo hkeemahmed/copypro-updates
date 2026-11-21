@@ -4,6 +4,11 @@ param([string]$Dist = "$PSScriptRoot\dist")
 $ErrorActionPreference = "Stop"
 $work = Join-Path $env:TEMP "copypro-build"
 
+# one version everywhere: the app reports VERSION (updates compare it), the installer is named by AppVersion
+$appVer = [regex]::Match((Get-Content "$PSScriptRoot\app.py" -Raw), 'VERSION = "([\d.]+)"').Groups[1].Value
+$issVer = [regex]::Match((Get-Content "$PSScriptRoot\installer\CopyPro.iss" -Raw -Encoding UTF8), '#define AppVersion "([\d.]+)"').Groups[1].Value
+if (-not $appVer -or $appVer -ne $issVer) { throw "Version mismatch: app.py VERSION=$appVer, CopyPro.iss AppVersion=$issVer" }
+
 # PyMuPDF's optional AI layout add-on (onnxruntime, lxml, ...) is never used (see core/__init__.py): keep it out.
 python -m PyInstaller "$PSScriptRoot\app.py" --name CopyPro --noconfirm --windowed --onedir `
     --icon "$PSScriptRoot\web\icon.ico" --add-data "$PSScriptRoot\web;web" --add-data "$PSScriptRoot\models;models" `

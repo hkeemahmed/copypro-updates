@@ -27,7 +27,7 @@ from core import mobile, pdftools, printing
 from core.errors import AppError
 from core.store import SUPPORTED, Store, unique_path
 
-VERSION = "2.0.0"
+VERSION = "2.9.4"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 HOME = single.HOME
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -131,6 +131,28 @@ class Api:
         return saved
 
     # ----- phone companion (core/mobile.py) -----
+    @api_call
+    def update_check(self):
+        """A newer CopyPro published on GitHub, or None (see core/update.py)."""
+        from core import update
+        self._update = update.latest(self._store.settings()["update_repo"], VERSION)
+        return self._update
+
+    @api_call
+    def update_install(self):
+        """Download the release found by update_check, check its SHA-256, run it silently and close CopyPro;
+        the installer starts CopyPro again when it is done."""
+        from core import update
+        info = getattr(self, "_update", None)
+        if not info:
+            raise AppError("update_none")
+        path = update.download(info, self._store.tmp_dir / "update")
+        if not getattr(sys, "frozen", False):
+            return {"installed": False, "path": str(path)}   # running from source: never replace the installed app
+        update.install(path, sys.executable)
+        threading.Timer(1.0, self._tray.quit).start()
+        return {"installed": True}
+
     @api_call
     def mobile_info(self):
         return self._mobile.info()
@@ -605,6 +627,7 @@ def main():
                                    background_color="#0f1420")
     api._window = window
     tray = Tray(window)
+    api._tray = tray   # an update closes CopyPro the normal way before the installer runs
     store.on_open = tray.show
 
     def on_closing():
