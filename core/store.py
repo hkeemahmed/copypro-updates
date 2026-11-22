@@ -37,7 +37,7 @@ DEFAULTS = {
     "cleanup_days": 0,         # auto-delete workspace files older than this many days (0 = off)
     "presets": [],             # ready print buttons: [{"name": str, "opts": {...print options}}]
     "open_with": True,         # «فتح بـ CopyPro» in the Windows right-click menu
-    "update_repo": "",         # "owner/repo" whose GitHub releases carry new installers (core/update.py); "" = no checks
+    "update_repo": "hkeemahmed/copypro-updates",   # GitHub releases with new installers (core/update.py); "" = no checks
     "mobile": False,           # phone companion page on the local network (core/mobile.py)
     "mobile_pin": "",          # 6 digits, made the first time the phone page is turned on
     "mobile_port": 8770,

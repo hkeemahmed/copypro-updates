@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -34,6 +35,10 @@ def latest(repo, current, timeout=10):
     try:
         with urllib.request.urlopen(urllib.request.Request(API.format(repo=repo), headers=UA), timeout=timeout) as r:
             rel = json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:   # the repo has no release yet: nothing to install
+            return None
+        raise AppError("update_offline")
     except OSError:
         raise AppError("update_offline")
     ver = parse_version(rel.get("tag_name", ""))
