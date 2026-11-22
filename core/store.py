@@ -47,6 +47,8 @@ DEFAULTS = {
     "startup": False,
     "tray": True,
     "simulate": False,
+    "shop_name": "",           # shown under the CopyPro name; set in the first-run wizard
+    "setup_done": False,       # the first-run wizard ran (or was skipped)
     "prices": {"mono1": 250, "mono2": 375, "color1": 1000, "color2": 1750,
                "lamination": 1000, "spiral": 2000, "currency": "د.ع"},
     # ID cards on A4 (core/idcards.py): kind -> [width mm, height mm, sides]. residence/ration are placeholders until measured.
@@ -110,6 +112,7 @@ class Store:
             prices = {**s["prices"], **saved.pop("prices", {})}
             id_sizes = {**s["id_sizes"], **saved.pop("id_sizes", {})}
             id_spacing = {**s["id_spacing"], **saved.pop("id_spacing", {})}
+            saved.setdefault("setup_done", True)   # a PC set up before the wizard existed never sees it
             s.update(saved)
             s["prices"], s["id_sizes"], s["id_spacing"] = prices, id_sizes, id_spacing
         except (OSError, ValueError):
@@ -129,6 +132,11 @@ class Store:
                 if k == "id_spacing" and not all(
                         isinstance(v.get(n), (int, float)) and 0 <= v[n] <= 30 for n in ("margin", "gap")):
                     raise AppError("bad_value", k)   # mm; same limits as idcards.SPACING_MAX
+                if (k == "shop_name" and (not isinstance(v, str) or len(v) > 60)) or (k == "setup_done" and not isinstance(v, bool)):
+                    raise AppError("bad_value", k)
+                if k == "prices" and not all(isinstance(v.get(n), (int, float)) and 0 <= v[n] <= 10 ** 7
+                                             for n in ("mono1", "mono2", "color1", "color2")):
+                    raise AppError("bad_value", k)
                 if (k == "id_front" and v not in ("right", "left")) or (k == "id_cut_lines" and not isinstance(v, bool)):
                     raise AppError("bad_value", k)
                 # turning watching on: only files that arrive from now on are imported

@@ -161,6 +161,17 @@ const I18N = {
   qp_price_reset: ["رجوع للسعر المحسوب", "Back to the computed price"],
   qp_unit_face: ["الوجه بـ {p}", "{p} a side"], qp_unit_sheet: ["الورقة بـ {p}", "{p} a sheet"],
   grp_meta: ["{src} · {n} ملفات · {time}", "{src} · {n} files · {time}"], grp_meta_n: ["{n} ملفات · {time}", "{n} files · {time}"], grp_pick: ["تحديد الكل", "Pick all"], grp_unpick: ["إلغاء", "Unpick"],
+  wiz_title: ["أهلاً بك في CopyPro", "Welcome to CopyPro"], wiz_s1: ["١. اسم المحل", "1. Shop name"],
+  wiz_s2: ["٢. أسعار الطباعة", "2. Print prices"], wiz_s3: ["٣. الطابعة الأساسية", "3. Main printer"],
+  wiz_name: ["اسم المحل", "Shop name"], wiz_name_ph: ["مثلاً: مكتب الهمام للاستنساخ", "e.g. Al-Hammam Copy Shop"],
+  wiz_name_hint: ["يظهر تحت اسم البرنامج. تقدر تتركه فارغ.", "Shown under the app name. You can leave it empty."],
+  wiz_mono1: ["أسود · وجه واحد (للوجه)", "B&W · one side (per side)"], wiz_mono2: ["أسود · وجهين (للورقة)", "B&W · two sides (per sheet)"],
+  wiz_color1: ["ملوّن · وجه واحد (للوجه)", "Colour · one side (per side)"], wiz_color2: ["ملوّن · وجهين (للورقة)", "Colour · two sides (per sheet)"],
+  wiz_price_hint: ["بالـ {c}. تقدر تغيّرها بعدين من الإعدادات ← الحاسبة.", "In {c}. Change them later in Settings."],
+  wiz_printer_hint: ["الطباعة تروح لهذي الطابعة إذا ما اخترت غيرها.", "Printing goes here unless you pick another."],
+  wiz_no_printer: ["ما لقيت طابعة. وصّل الطابعة وشغّلها، وتقدر تختارها بعدين من الإعدادات.", "No printer found. Connect it and pick it later in Settings."],
+  wiz_skip: ["تخطي", "Skip"], wiz_back: ["السابق", "Back"], wiz_next: ["التالي", "Next"], wiz_finish: ["إنهاء", "Finish"],
+  wiz_done: ["تمام، CopyPro جاهز للشغل", "Done: CopyPro is ready"],
   upd_available: ["تحديث {v} متوفر", "Update {v} available"],
   upd_q: ["تحديث CopyPro من {now} إلى {v}؟ البرنامج يتسكّر دقيقة ويرجع ينفتح لحاله.", "Update CopyPro from {now} to {v}? It closes for about a minute and opens again by itself."],
   upd_busy: ["⚠ في طباعة شغّالة الآن. انتظر لحد ما تخلص قبل التحديث.", "⚠ Something is printing now. Wait until it finishes."],
@@ -432,7 +443,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => appl
 function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
-  $("#tagline").textContent = t("tagline");
+  $("#tagline").textContent = S.settings.shop_name || t("tagline");
   const TAB_IC = { dashboard: "home", files: "folder", ids: "idcard", print: "print", log: "chart" };
   $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
@@ -1625,6 +1636,58 @@ function drawStatus() {
   $("#sbUpdate")?.addEventListener("click", installUpdate);
 }
 
+// ---------------------------------------------------------------- first-run wizard: shop name, prices, printer
+// Shown once on a new install (settings.setup_done); «تخطي» or «إنهاء» marks it done. Everything stays editable in Settings.
+function firstRunWizard() {
+  const P = S.settings.prices, real = S.printers.filter((p) => !p.sim);
+  const w = { step: 0, name: S.settings.shop_name || "", prices: { ...P }, printer: (real.find((p) => p.default) || real[0])?.name || "" };
+  const bg = document.createElement("div");
+  bg.className = "modal-bg";
+  bg.innerHTML = `<div class="modal wiz" role="dialog" aria-modal="true" aria-labelledby="wizT"></div>`;
+  $("#modalRoot").appendChild(bg);
+  const box = $(".wiz", bg);
+  const price = (k) => `<label class="field"><span>${t("wiz_" + k)}</span><input type="number" min="0" step="250" data-p="${k}" value="${w.prices[k]}"></label>`;
+  const steps = [
+    () => `<label class="field"><span>${t("wiz_name")}</span><input type="text" id="wizName" maxlength="60" value="${esc(w.name)}" placeholder="${t("wiz_name_ph")}"></label>
+      <p class="hint">${t("wiz_name_hint")}</p>`,
+    () => `<div class="f2">${["mono1", "mono2", "color1", "color2"].map(price).join("")}</div>
+      <p class="hint">${t("wiz_price_hint", { c: esc(P.currency) })}</p>`,
+    () => real.length ? `<div class="radio-list">${real.map((p) => `<label class="check"><input type="radio" name="wizPr" value="${esc(p.name)}" ${p.name === w.printer ? "checked" : ""}>
+        ${esc(printerLabel(p.name))} <small class="dim">· ${t("state_" + p.state)}</small></label>`).join("")}</div><p class="hint">${t("wiz_printer_hint")}</p>`
+      : `<p class="note">${t("wiz_no_printer")}</p>`,
+  ];
+  const keep = () => {   // read the current step's fields before moving
+    if ($("#wizName", box)) w.name = $("#wizName", box).value.trim().slice(0, 60);
+    $$("[data-p]", box).forEach((i) => (w.prices[i.dataset.p] = Math.max(0, Math.round(+i.value || 0))));
+    const r = $('input[name="wizPr"]:checked', box);
+    if (r) w.printer = r.value;
+  };
+  const done = async (save) => {
+    keep();
+    try {
+      if (save && w.printer && !real.find((p) => p.name === w.printer)?.default) await api("set_default_printer", w.printer);
+      S.settings = await api("save_settings", save ? { shop_name: w.name, prices: w.prices, setup_done: true } : { setup_done: true });
+      await loadPrinters(true);
+    } catch (e) { return fail(e); }
+    bg.remove();
+    applyLang();
+    if (save) toast(t("wiz_done"), "ok");
+  };
+  const draw = () => {
+    const n = w.step;
+    box.innerHTML = `<div class="row"><h3 class="grow" id="wizT" style="margin:0">${t("wiz_title")}</h3><span class="dim small">${n + 1} / 3</span></div>
+      <p class="dim">${t(["wiz_s1", "wiz_s2", "wiz_s3"][n])}</p>${steps[n]()}
+      <div class="btn-row" style="margin-top:16px"><button class="btn ghost" id="wizSkip">${t("wiz_skip")}</button><span class="grow"></span>
+        ${n ? `<button class="btn" id="wizBack">${t("wiz_back")}</button>` : ""}
+        <button class="btn primary" id="wizNext">${t(n === 2 ? "wiz_finish" : "wiz_next")}</button></div>`;
+    $("#wizSkip", box).onclick = () => done(false);
+    if (n) $("#wizBack", box).onclick = () => { keep(); w.step--; draw(); };
+    $("#wizNext", box).onclick = () => { keep(); if (n === 2) done(true); else { w.step++; draw(); } };
+    $("input", box)?.focus();
+  };
+  draw();
+}
+
 // ---------------------------------------------------------------- updates from GitHub (core/update.py)
 // checked shortly after start and every 6 hours; installing always asks first and warns while something prints
 async function checkUpdate() {
@@ -2637,7 +2700,7 @@ async function boot() {
   $("#drawerBg").onclick = closeSettings;
   $("#dropBtn").onclick = openDrop;
   go("files");   // the workspace (files, preview, quick print) is where the day starts
-  loadPrinters().then(refreshStatus).catch(() => {});
+  loadPrinters().then(refreshStatus).catch(() => {}).then(() => { if (!S.settings.setup_done) firstRunWizard(); });
   setTimeout(checkUpdate, 15000);                 // after start-up work, not during it
   setInterval(checkUpdate, 6 * 3600 * 1000);
   pollLoop();
