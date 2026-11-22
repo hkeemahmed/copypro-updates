@@ -22,4 +22,6 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 Get-ChildItem "$Dist\CopyPro\_internal\cv2" -Filter "opencv_videoio_ffmpeg*.dll" | Remove-Item
 # PyMuPDF's hook still copies the add-on's model files (~49 MB) as data; nothing loads them.
 Remove-Item "$Dist\CopyPro\_internal\pymupdf\layout" -Recurse -Force -ErrorAction SilentlyContinue
+# link-time files PyMuPDF ships for C++ developers (import library and headers): never loaded at run time
+Get-ChildItem "$Dist\CopyPro\_internal\pymupdf" -Recurse -Include *.lib, *.h | Remove-Item -Force
 "Built: $Dist\CopyPro  ($([math]::Round((Get-ChildItem "$Dist\CopyPro" -Recurse | Measure-Object Length -Sum).Sum / 1MB)) MB)"

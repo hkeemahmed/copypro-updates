@@ -1,5 +1,6 @@
 """CopyPro – copy-shop desktop app. Run: pythonw app.py   (add --hidden to start in the tray)."""
 import base64
+import ctypes
 import io
 import functools
 import os
@@ -604,7 +605,10 @@ def main():
     hidden = "--hidden" in sys.argv
     files = [a for a in sys.argv[1:] if not a.startswith("--")]   # from «فتح بـ CopyPro»
     store = Store(HOME)          # the single-instance check already ran at the top of this file
-    shutil.rmtree(store.tmp_dir / "ids", ignore_errors=True)   # customers' ID photos from last time («الهويات»)
+    # tmp holds only working files (ID photos, edit copies, the print preview, update downloads): a crash or a failed
+    # edit left them behind (332 MB seen), so the whole folder starts empty on every start
+    shutil.rmtree(store.tmp_dir, ignore_errors=True)
+    store.tmp_dir.mkdir(parents=True, exist_ok=True)
     store.wake_event = single.wake_event()
     if files:
         store.post_open(files)
@@ -641,7 +645,9 @@ def main():
     window.events.closing += on_closing
 
     def warm_up():   # OpenCV takes ~1-3 s to load: done quietly once the window is up, so «الهويات» answers at once
-        time.sleep(4)
+        # lowest thread priority: on a 4-core shop PC it must never slow the first clicks
+        ctypes.windll.kernel32.SetThreadPriority(ctypes.windll.kernel32.GetCurrentThread(), -2)
+        time.sleep(8)
         try:
             from core import idcards
             idcards.warm()

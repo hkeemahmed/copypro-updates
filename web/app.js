@@ -309,21 +309,6 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const V = $("#view");
 
-// ---------------------------------------------------------------- motion (GSAP + Lenis, all local in web/vendor)
-// Everything here is skipped when Windows "Show animations" is off (prefers-reduced-motion) or a library failed to load.
-const FX = !matchMedia("(prefers-reduced-motion: reduce)").matches && window.gsap && window.ScrollTrigger && window.SplitText;
-let LENIS = null;
-if (FX) {
-  gsap.registerPlugin(ScrollTrigger, SplitText);
-  ScrollTrigger.defaults({ scroller: V });
-  if (window.Lenis) {
-    // allowNestedScroll: inner tables/previews keep their own native scroll
-    LENIS = new Lenis({ wrapper: V, content: V, lerp: 0.12, allowNestedScroll: true });
-    LENIS.on("scroll", ScrollTrigger.update);
-    gsap.ticker.add((time) => LENIS.raf(time * 1000));
-    gsap.ticker.lagSmoothing(0);
-  }
-}
 
 // ---------------------------------------------------------------- state
 const S = {
@@ -477,19 +462,17 @@ function go(tab) {
   if (tab === "viewer") tab = "files";   // the viewer lives inside the Files tab
   if (tab !== "print") idRestoreForm();   // the IDs sheet's true-size settings are not for the next customer
   S.tab = tab;
-  S.intro = tab === "dashboard";   // play the dashboard intro on a visit, not on background refreshes
+
   $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   render();
 }
 async function render() {
   try {
-    if (FX) ScrollTrigger.getAll().forEach((st) => st.kill());   // their targets are about to be replaced
     if (S.tab === "dashboard") await viewDashboard();
     else if (S.tab === "files") { await loadFiles(); viewFiles(); }
     else if (S.tab === "log") await viewLog();
     else if (S.tab === "ids") await viewIds();
     else await viewPrint();
-    LENIS?.resize();   // the view's height changed with the new content
   } catch (e) { fail(e); }
 }
 async function loadFiles() {
@@ -526,17 +509,6 @@ async function viewDashboard() {
       <span class="nm">${esc(f.name)}</span><small class="dim">${f.pages} ${t("pages")}</small><small class="dim">${srcLabel(f.source)}</small></div>`).join("") : `<div class="empty">${t("no_files")}</div>`}</div></section>
   </div>`;
   $$("[data-open]").forEach((el) => (el.onclick = () => { S.current = +el.dataset.open; go("viewer"); }));
-  if (FX && S.intro) {
-    S.intro = false;
-    // split by words, never chars: splitting Arabic into letters breaks their joined shapes
-    const title = SplitText.create(".hero h2", { type: "words", mask: "words" });
-    gsap.timeline({ defaults: { ease: "power3.out" } })
-      .from(title.words, { yPercent: 110, duration: 0.7, stagger: 0.07 })
-      .from(".hero p", { opacity: 0, y: 8, duration: 0.5 }, "-=0.4")
-      .from(".kpis .kpi", { opacity: 0, y: 14, duration: 0.5, stagger: 0.06 }, "-=0.35");
-    ScrollTrigger.batch(".list .it", { start: "top 98%", once: true,
-      onEnter: (els) => gsap.from(els, { opacity: 0, y: 10, duration: 0.4, stagger: 0.04, ease: "power2.out" }) });
-  }
 }
 // ================================================================ TAB: IDs on A4 («الهويات»)
 // Phone photos of ID cards -> cut out and straightened in Python (core/idcards.py) -> placed at true size on A4.
@@ -1610,7 +1582,7 @@ function resizable(pane, { prop, edge, min, max, keep = () => null, keepMin = 30
       h.classList.remove("on");
       sizes[prop] = Math.round(pane.getBoundingClientRect().width);
       saveSizes();
-      LENIS?.resize();
+
     };
   };
   h.ondblclick = () => { root.style.removeProperty(prop); delete sizes[prop]; saveSizes(); };
@@ -2018,7 +1990,10 @@ async function drawViewer() {
       if (!en.isIntersecting) continue;
       const img = en.target;
       thumbObserver.unobserve(img);
-      api("page_img", f.id, +img.dataset.src, pageImgW()).then((src) => (img.src = src)).catch(() => {});
+      // a page already drawn at this size comes from memory: coming back to a file shows it at once
+      const key = `${f.id}:${f.size}:${f.pages}:${img.dataset.src}:${pageImgW()}`;
+      if (PAGE_IMGS.has(key)) { img.src = PAGE_IMGS.get(key); continue; }
+      api("page_img", f.id, +img.dataset.src, pageImgW()).then((src) => { img.src = src; cacheImg(PAGE_IMGS, key, src); }).catch(() => {});
     }
   }, { root: V, rootMargin: "300px" });
   $$("img[data-src]").forEach((img) => thumbObserver.observe(img));
@@ -2100,6 +2075,12 @@ function openClean(f, sel, edited) {
   show();
 }
 const THUMB_W = Math.min(400, Math.round(190 * (window.devicePixelRatio || 1)));   // tiles are ~150 px wide
+// page pictures already drawn (key includes the file's size and page count, so an edited file is drawn again)
+const PAGE_IMGS = new Map();
+function cacheImg(map, key, src, max = 400) {   // the oldest goes first once there are max pictures (~15 MB)
+  map.set(key, src);
+  if (map.size > max) map.delete(map.keys().next().value);
+}
 // page zoom in the Files preview: tile width = 150 px x zoom %; remembered; pictures are fetched sharp for that width
 const ZOOM_MIN = 50, ZOOM_MAX = 300, ZOOM_STEP = 25;
 let pageZoom = (() => { try { return +localStorage.getItem("copypro.zoom") || 100; } catch (_) { return 100; } })();
@@ -2329,15 +2310,22 @@ async function updateSummary() {
 }
 // live preview next to the form: one copy, same layout the printer gets; refreshed with the summary
 // shortcut: re-composes the whole job on every change; fine for shop-size files, slow for many hundreds of pages
-let pvVer = 0, pvObs = null, pvTimer = null, pvKey = "";
+let pvVer = 0, pvObs = null, pvTimer = null, pvKey = "", pvLast = null;
+const PV_IMGS = new Map();   // the current print preview's pictures, by face; cleared when the job changes
 async function drawInlinePreview(o) {
   // only what changes the sheets; copies and printer do not change one copy's layout
   const key = JSON.stringify([o.files.map((id) => { const f = fileById(id); return f && [id, f.size, f.pages]; }), o.paper, o.orientation, o.color, o.duplex, o.range, o.range_text, o.pages_list, o.scale, o.separator]);
   if (key === pvKey && $("#pvBox")?.children.length) return;
+  // back on the Print tab with the same job: reuse the last layout and pictures instead of re-composing it
+  const same = key === pvKey && pvLast;
+  if (!same) PV_IMGS.clear();
   pvKey = key;
   const ver = ++pvVer;
-  let p;
-  try { p = await api("preview", o); } catch (e) { if (ver === pvVer && $("#pvBox")) $("#pvBox").innerHTML = `<div class="empty">${t(e.code)}</div>`; return; }
+  let p = same ? pvLast : null;
+  if (!p) {
+    try { p = await api("preview", o); } catch (e) { if (ver === pvVer && $("#pvBox")) $("#pvBox").innerHTML = `<div class="empty">${t(e.code)}</div>`; pvLast = null; return; }
+    pvLast = p;
+  }
   const box = $("#pvBox");
   if (ver !== pvVer || !box) return;
   const per = p.duplex ? 2 : 1;
@@ -2350,7 +2338,9 @@ async function drawInlinePreview(o) {
     for (const en of ents) {
       if (!en.isIntersecting) continue;
       pvObs.unobserve(en.target);
-      api("preview_img", +en.target.dataset.pv, 360).then((src) => { if (ver === pvVer) en.target.src = src; }).catch(() => {});
+      const i = +en.target.dataset.pv;
+      if (PV_IMGS.has(i)) { en.target.src = PV_IMGS.get(i); continue; }
+      api("preview_img", i, 360).then((src) => { if (ver === pvVer) { en.target.src = src; PV_IMGS.set(i, src); } }).catch(() => {});
     }
   }, { root: box, rootMargin: "300px" });
   $$("img[data-pv]", box).forEach((img) => pvObs.observe(img));
