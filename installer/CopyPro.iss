@@ -43,6 +43,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [InstallDelete]
 ; left by older versions: PyMuPDF's AI layout add-on (CopyPro blocks it; ~50 MB of models)
 Type: filesandordirs; Name: "{app}\_internal\pymupdf\layout"
+; removed in 2.9.5: the GSAP/Lenis motion libraries (no longer loaded)
+Type: filesandordirs; Name: "{app}\_internal\web\vendor"
 
 [Files]
 ; one-folder build (starts much faster than a one-file exe, which unpacks itself on every launch)
