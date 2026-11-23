@@ -1169,7 +1169,7 @@ function drawFileList() {
         `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select></div>
     <div id="daySum" class="small dim" style="margin-bottom:6px"></div>
     <div class="table-wrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="tickAll"></th><th></th>
-      <th>${t("col_file")}</th><th>${t("col_pages")}</th><th>${t("col_time")}</th><th></th></tr></thead>
+      <th>${t("col_file")}</th><th></th></tr></thead>
       <tbody id="rows"></tbody></table></div>
     <div class="sel-bar" role="toolbar" aria-label="${t("sel_bar")}">
       <span id="selInfo" class="hidden"></span>
@@ -1301,11 +1301,11 @@ function drawRows() {
       <span class="fg-txt"><b>${esc(g.who)}</b><small>${g.named ? t("grp_meta", { src: srcLabel(g.source), n: g.ids.length, time: fmtShort(g.time) })
         : t("grp_meta_n", { n: g.ids.length, time: fmtShort(g.time) })}</small></span>
       <span class="fg-pick">${on ? t("grp_unpick") : t("grp_pick")}</span></button>`;
-    return cardsMode ? `<div class="fg-wrap">${btn}</div>` : `<tr class="grp-row"><td colspan="6">${btn}</td></tr>`;
+    return cardsMode ? `<div class="fg-wrap">${btn}</div>` : `<tr class="grp-row"><td colspan="4">${btn}</td></tr>`;
   };
   if (cards) {
     const allOn = list.length > 0 && list.every((f) => S.ticked.includes(f.id));
-    rows.innerHTML = list.length ? `<tr><td colspan="6"><label class="check fall"><input type="checkbox" id="tickAllCards" ${allOn ? "checked" : ""}>${t("select_all")}</label>
+    rows.innerHTML = list.length ? `<tr><td colspan="4"><label class="check fall"><input type="checkbox" id="tickAllCards" ${allOn ? "checked" : ""}>${t("select_all")}</label>
       <div class="fcards">${list.map((f) => {
       const n = S.ticked.indexOf(f.id);
       return head(f, true) + (() => {
@@ -1317,18 +1317,17 @@ function drawRows() {
         <div class="fmeta"><span><i class="sdot s-${f.source}"></i>${f.sender && f.source === "mobile" ? esc(f.sender) : srcLabel(f.source)}</span>
           <span>${f.pages} ${t("pages")}</span></div></div>`;
       })();
-    }).join("")}</div></td></tr>` : `<tr><td colspan="6" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
+    }).join("")}</div></td></tr>` : `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
     loadCardThumbs(rows);
     $("#tickAllCards")?.addEventListener("change", (e) => { S.ticked = e.target.checked ? list.map((f) => f.id) : []; drawRows(); });
   } else rows.innerHTML = list.map((f) => {
     const n = S.ticked.indexOf(f.id);
     return head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
-      <td class="fname" title="${esc(f.name)}">${fileIcon(f)}${esc(f.name)}
-        ${f.source !== "manual" ? `<small class="dim"> · ${srcLabel(f.source)}</small>` : ""}</td>
-      <td>${f.pages}</td><td class="small nowrap" title="${fmtTime(f.created)}">${fmtShort(f.created)}</td>
+      <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>
+        <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
-  }).join("") || `<tr><td colspan="6" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
+  }).join("") || `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
   const pages = list.reduce((a, f) => a + f.pages, 0), size = list.reduce((a, f) => a + f.size, 0);
   $("#daySum").textContent = t("day_sum", { n: list.length, p: fmtNum(pages), s: fmtSize(size) });
   $(".sel-bar")?.classList.toggle("show", S.ticked.length > 0);

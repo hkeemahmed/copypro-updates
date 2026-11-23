@@ -178,7 +178,6 @@ table.cards-mode td { padding: 0; border: 0; }
 .nowrap { white-space: nowrap; }
 .flist table { table-layout: fixed; }
 .flist th:nth-child(1) { width: 32px; } .flist th:nth-child(2) { width: 24px; }
-.flist th:nth-child(4) { width: 58px; } .flist th:nth-child(5) { width: 74px; } .flist th:nth-child(6) { width: 40px; }
 .flist td.fname { max-width: none; }
 .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
 .pg.drop { border-color: var(--accent); border-style: dashed; transform: scale(1.03); }
@@ -315,9 +314,6 @@ tbody tr.cur:hover td { background: var(--accent2); }
 td.fname { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 td.acts { white-space: nowrap; text-align: end; }
 .tick-no { color: var(--accent); font-weight: 700; width: 24px; }
-.kind { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; margin-inline-end: 6px; }
-.kind.pdf { background: var(--err-bg); color: var(--err); }
-.kind.image { background: var(--ok-bg); color: var(--ok); }
 
 /* ---------- viewer ---------- */
 .vbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; }
@@ -552,7 +548,13 @@ b, strong, h1, h2, h3, th, .btn, .chip.on { font-weight: 600; }
 @keyframes cp-rise { from { opacity: 0; transform: translateY(6px); } }
 /* narrow files list: tight fixed columns so the file name keeps the room */
 .flist th:nth-child(1) { width: 26px; } .flist th:nth-child(2) { width: 16px; }
-.flist th:nth-child(4) { width: 36px; } .flist th:nth-child(5) { width: 54px; } .flist th:nth-child(6) { width: 28px; }
+.flist th:nth-child(4) { width: 36px; }
 .flist td, .flist th { padding-inline: 4px; }
-.flist td.small { font-size: 11.5px; }
 .flist .table-wrap { overflow-x: hidden; }
+/* name on top, pages · source · time under it: the name gets the whole row */
+.flist td.fname { display: flex; align-items: center; min-width: 0; }
+.flist .fn { display: grid; min-width: 0; line-height: 1.35; }
+.flist .fn > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flist .fn small { font-size: 11.5px; }
+/* nothing open in the viewer: the list takes the free room */
+.files-layout:has(#viewer > .empty) { grid-template-columns: minmax(var(--w-flist, 300px), 1fr) 220px var(--w-qp, 240px); }
