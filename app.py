@@ -28,7 +28,7 @@ from core import mobile, pdftools, printing
 from core.errors import AppError
 from core.store import SUPPORTED, Store, unique_path
 
-VERSION = "2.10.2"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
+VERSION = "2.10.3"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 HOME = single.HOME
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -627,7 +627,7 @@ def main():
         traceback.print_exc()   # port taken: the settings panel shows it as off
     clear_stale_web_cache()
     window = webview.create_window("CopyPro", str(ROOT / "web" / "index.html"), js_api=api,
-                                   width=1320, height=860, min_size=(1040, 680), hidden=hidden,
+                                   width=1320, height=860, min_size=(1040, 680), hidden=hidden, maximized=True,
                                    background_color="#0f1420")
     api._window = window
     tray = Tray(window)

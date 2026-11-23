@@ -341,10 +341,10 @@ function fail(e) {
 
 // ---------------------------------------------------------------- formatting
 const fmtNum = (n) => Number(n || 0).toLocaleString("en-US");
-function fmtSize(b) {
-  if (b < 1024) return `${b} B`;
-  if (b < 1048576) return `${(b / 1024).toFixed(0)} KB`;
-  return `${(b / 1048576).toFixed(1)} MB`;
+function fmtSize(b) {   // ⁦…⁩ keeps "1.4 MB" left-to-right inside Arabic text
+  if (b < 1024) return `⁦${b} B⁩`;
+  if (b < 1048576) return `⁦${(b / 1024).toFixed(0)} KB⁩`;
+  return `⁦${(b / 1048576).toFixed(1)} MB⁩`;
 }
 const fmtTime = (ts) => new Date(ts * 1000).toLocaleString(LANG === "ar" ? "ar-u-nu-latn" : "en-GB",
   { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -1457,7 +1457,7 @@ function qpUpdate() {
     const o = qpPayload(), ver = ++qpVer;
     const f = fileById(S.current);
     $("#qpWhat").textContent = o.files.length > 1 ? t("qp_multi", { n: o.files.length })
-      : f ? (o.pages_list.length ? t("qp_pages", { name: f.name, n: o.pages_list.length }) : f.name) : t("pick_file");
+      : f ? (o.pages_list.length ? t("qp_pages", { name: f.name, n: o.pages_list.length }) : f.name) : "";   // the viewer already says «pick a file»
     // a typed price belongs to this exact job: another file or setting brings back the computed one
     const key = JSON.stringify(o);
     if (key !== S.qpKey) { S.qpKey = key; S.qpManual = null; $("#qpReset").classList.add("hidden"); }
