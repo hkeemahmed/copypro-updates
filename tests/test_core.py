@@ -51,6 +51,7 @@ def test_all():
     make_pdf(src / "a.pdf", 5, landscape=True)
     r = st.import_path(src / "a.pdf")
     assert r["status"] == "ok" and r["file"]["pages"] == 5
+    assert r["file"]["orig"] == "a.pdf"   # the name as received (Word/PowerPoint keep their real type for the icon)
     assert st.import_path(src / "a.pdf")["status"] == "dup"
     assert st.import_path(src / "a.pdf", force=True)["status"] == "ok"
     Image.new("RGB", (400, 300), "red").save(src / "b.jpg")

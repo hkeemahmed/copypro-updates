@@ -61,9 +61,6 @@ const I18N = {
   pages: ["صفحة", "pages"], working: ["جارٍ التنفيذ…", "Working…"], new_name: ["الاسم الجديد", "New name"],
   kind_image: ["صورة", "Image"], none: ["— لا شيء —", "— none —"],
   // dashboard
-  hero_title: ["جاهزين للطباعة اليوم", "Ready to print today"],
-  kpi_files: ["الملفات", "Files"], kpi_pages: ["الصفحات", "Pages"], kpi_jobs: ["مهام اليوم", "Jobs today"],
-  kpi_sheets: ["أوراق اليوم", "Sheets today"], kpi_printers: ["طابعات جاهزة", "Printers ready"],
   printer_status: ["حالة الطابعات", "Printer status"], g_engine: ["ترتيب الطابعة", "Printer setup"],
   g_general: ["عام", "General"], price: ["السعر", "Price"], recent_jobs: ["آخر مهام الطباعة", "Recent print jobs"],
   recent_files: ["آخر الملفات", "Recent files"], no_jobs: ["لا توجد مهام طباعة بعد", "No print jobs yet"],
@@ -323,7 +320,7 @@ const V = $("#view");
 
 // ---------------------------------------------------------------- state
 const S = {
-  tab: "dashboard", sub: "list", settings: {}, files: [], ticked: [], current: null, anchor: null,
+  tab: "files", sub: "list", settings: {}, files: [], ticked: [], current: null, anchor: null,
   src: "all",
   fview: (() => { try { return localStorage.getItem("copypro.fview") || "cards"; } catch (_) { return "cards"; } })(),
   jobsHidden: (() => { try { return !!localStorage.getItem("jobsHidden"); } catch (_) { return false; } })(),
@@ -444,11 +441,13 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  const TAB_IC = { dashboard: "home", files: "folder", ids: "idcard", print: "print", log: "chart" };
+  const TAB_IC = { files: "folder", ids: "idcard", print: "print" };
   $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
   $("#setBtn").innerHTML = `${mi("settings")} ${t("settings")}`;
+  $("#addBtn").innerHTML = `${mi("add")} ${t("import")}`;
+  $("#gq").placeholder = t("search");
   $("#dropText").textContent = t("drop_here");
   applyTheme(S.settings.theme || "light");
   updateSimBadge();
@@ -479,9 +478,7 @@ function go(tab) {
 }
 async function render() {
   try {
-    if (S.tab === "dashboard") await viewDashboard();
-    else if (S.tab === "files") { await loadFiles(); viewFiles(); }
-    else if (S.tab === "log") await viewLog();
+    if (S.tab === "files") { await loadFiles(); viewFiles(); }
     else if (S.tab === "ids") await viewIds();
     else await viewPrint();
   } catch (e) { fail(e); }
@@ -499,28 +496,17 @@ async function loadPrinters(force = false) {
   return S.printers;
 }
 const fileById = (id) => S.files.find((f) => f.id === id);
-
-// ================================================================ TAB 1: dashboard
-async function viewDashboard() {
-  const [st] = await Promise.all([api("stats"), loadPrinters(), loadFiles()]);
-  const real = S.printers.filter((p) => !p.sim);
-  const ready = real.filter((p) => p.state === "ready" && p.conn !== "virtual").length;
-  const kpi = (ic, n, k) => `<div class="card kpi"><div class="ic">${ic}</div><div><b>${fmtNum(n)}</b><small>${t(k)}</small></div></div>`;
-  const today = new Date().toLocaleDateString(LANG === "ar" ? "ar-u-nu-latn" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
-  V.innerHTML = `
-  <section class="card hero"><div class="hero-bg" aria-hidden="true"><i></i><i></i><i></i></div>
-    <h2>${t("hero_title")}</h2><p>${today}</p></section>
-  <div class="kpis">
-    ${kpi(mi("folder"), st.files, "kpi_files")}${kpi(mi("doc"), st.pages, "kpi_pages")}${kpi(mi("print"), st.jobs_today, "kpi_jobs")}
-    ${kpi(mi("page"), st.sheets_today, "kpi_sheets")}${kpi(mi("check"), ready, "kpi_printers")}
-  </div>
-  <div>
-    <section class="card"><h3>${t("recent_files")}</h3><div class="list">${S.files.length ? S.files.slice(0, 8).map((f) => `
-      <div class="it" data-open="${f.id}" style="cursor:pointer"><span class="kind ${f.kind}">${f.kind === "pdf" ? "PDF" : t("kind_image")}</span>
-      <span class="nm">${esc(f.name)}</span><small class="dim">${f.pages} ${t("pages")}</small><small class="dim">${srcLabel(f.source)}</small></div>`).join("") : `<div class="empty">${t("no_files")}</div>`}</div></section>
-  </div>`;
-  $$("[data-open]").forEach((el) => (el.onclick = () => { S.current = +el.dataset.open; go("viewer"); }));
+// file icon in the look of the type it was received as (Word/PowerPoint are stored as PDF; f.orig keeps the real name)
+const FTYPES = [[/^(docx?|dotx?|docm|rtf|odt)$/, "W", "#185abd"], [/^(pptx?|ppsx?|odp)$/, "P", "#c43e1c"],
+  [/^(xlsx?|xlsm|csv|ods)$/, "X", "#107c41"], [/^pdf$/, "PDF", "#e5252a"], [/^txt$/, "TXT", "#6b7280"]];
+function fileIcon(f) {
+  const ext = ((f.orig || f.name).split(".").pop() || "").toLowerCase();
+  const [, lbl, c] = FTYPES.find(([re]) => re.test(ext)) || [0, f.kind === "pdf" ? "PDF" : "IMG", f.kind === "pdf" ? "#e5252a" : "#0f9d8a"];
+  return `<svg class="fi" viewBox="0 0 26 32" aria-hidden="true"><path d="M3 1h14l8 8v20a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#fff" stroke="#d9d6e8"/>
+    <path d="M17 1v6a2 2 0 0 0 2 2h6" fill="#eceaf5" stroke="#d9d6e8"/><rect y="16" width="20" height="11" rx="2" fill="${c}"/>
+    <text x="10" y="24.2" font-size="${lbl.length > 1 ? 6.5 : 8}" font-weight="700" fill="#fff" text-anchor="middle" font-family="Segoe UI,Arial">${lbl}</text></svg>`;
 }
+
 // ================================================================ TAB: IDs on A4 («الهويات»)
 // Phone photos of ID cards -> cut out and straightened in Python (core/idcards.py) -> placed at true size on A4.
 // The template fills itself; dragging a card on the preview is an optional override.
@@ -958,59 +944,6 @@ async function idSizesEditor() {
   viewIds();
 }
 
-// ================================================================ TAB: log (print history + reports)
-// price of a recorded job with today's prices (same rule as the print summary)
-// shortcut: uses the current price list, not the one at print time; store the price per job if prices change often
-function recPrice(j) {
-  const two = j.duplex ? Math.max(0, j.faces - j.sheets) : 0;
-  return jobPrice({ color: !!j.color, one_sided: j.sheets - two, two_sided: two });
-}
-async function viewLog() {
-  const day = startOf("today"), END = 1e12;
-  const RANGE = { today: [day, END], yesterday: [day - 86400, day], week: [startOf("week"), END], month: [startOf("month"), END], all: [0, END] };
-  S.logWhen = RANGE[S.logWhen] ? S.logWhen : "today";
-  const jobs = await api("report", ...RANGE[S.logWhen]);
-  const counted = jobs.filter((j) => j.status !== "cancelled");
-  const cur = S.settings.prices.currency;
-  const sum = (list, f) => list.reduce((a, j) => a + f(j), 0);
-  const money = (n) => `${fmtNum(n)} ${cur}`;
-  const group = (key) => {
-    const m = new Map();
-    for (const j of counted) {
-      const k = key(j), g = m.get(k) || { k, jobs: 0, sheets: 0, faces: 0, money: 0 };
-      g.jobs++; g.sheets += j.sheets; g.faces += j.faces; g.money += recPrice(j);
-      m.set(k, g);
-    }
-    return [...m.values()];
-  };
-  const dayKey = (j) => new Date(j.created * 1000).toLocaleDateString(LANG === "ar" ? "ar-u-nu-latn" : "en-GB", { weekday: "short", day: "2-digit", month: "2-digit" });
-  const table = (head, rows) => `<div class="rep-wrap"><table class="rep"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
-  const kpi = (ic, n, k) => `<div class="card kpi"><div class="ic">${ic}</div><div><b>${n}</b><small>${t(k)}</small></div></div>`;
-  const color = sum(counted.filter((j) => j.color), (j) => j.sheets);
-  const byPrinter = group((j) => j.printer).sort((a, b) => b.sheets - a.sheets);
-  const byDay = group(dayKey);
-  V.innerHTML = `
-  <div class="chips" style="margin-bottom:12px">${Object.keys(RANGE).map((k) =>
-    `<button class="chip ${S.logWhen === k ? "on" : ""}" data-lw="${k}">${t("when_" + k)}</button>`).join("")}</div>
-  <div class="kpis">
-    ${kpi(mi("print"), fmtNum(counted.length), "log_jobs")}${kpi(mi("page"), fmtNum(sum(counted, (j) => j.sheets)), "log_sheets")}
-    ${kpi(mi("doc"), fmtNum(sum(counted, (j) => j.faces)), "log_faces")}${kpi(mi("tiles"), `${fmtNum(color)} / ${fmtNum(sum(counted, (j) => j.sheets) - color)}`, "log_color_mono")}
-    ${kpi(mi("chart"), money(sum(counted, recPrice)), "log_income")}
-  </div>
-  <div class="grid2">
-    <section class="card"><h3>${t("log_by_printer")}</h3>${byPrinter.length ? table([t("printer"), t("log_jobs"), t("log_sheets"), t("log_income")],
-      byPrinter.map((g) => `<tr><td>${esc(printerLabel(g.k))}</td><td>${fmtNum(g.jobs)}</td><td>${fmtNum(g.sheets)}</td><td>${money(g.money)}</td></tr>`)) : `<div class="empty">${t("no_jobs")}</div>`}</section>
-    <section class="card"><h3>${t("log_by_day")}</h3>${byDay.length ? table([t("log_day"), t("log_jobs"), t("log_sheets"), t("log_income")],
-      byDay.map((g) => `<tr><td>${esc(g.k)}</td><td>${fmtNum(g.jobs)}</td><td>${fmtNum(g.sheets)}</td><td>${money(g.money)}</td></tr>`)) : `<div class="empty">${t("no_jobs")}</div>`}</section>
-  </div>
-  <section class="card" style="margin-top:14px"><h3>${t("log_all")} <small class="dim">(${fmtNum(jobs.length)})</small></h3>${jobs.length ? table(
-    [t("log_file"), t("printer"), t("log_sheets"), t("log_faces"), t("color"), t("log_state"), t("log_time"), t("price")],
-    jobs.map((j) => `<tr class="${j.status === "cancelled" ? "dim" : ""}"><td class="nm" title="${esc(j.name)}">${esc(j.name)}</td><td>${esc(printerLabel(j.printer))}</td>
-      <td>${fmtNum(j.sheets)}</td><td>${fmtNum(j.faces)}</td><td>${j.color ? t("c_color") : t("c_mono")}${j.duplex ? " · " + t("d_two") : ""}</td>
-      <td>${jobBadge(j.status)}</td><td class="nowrap">${fmtTime(j.created)}</td><td class="nowrap">${j.status === "cancelled" ? "—" : money(recPrice(j))}</td></tr>`)) : `<div class="empty">${t("no_jobs")}</div>`}
-    <p class="hint">${t("log_hint")}</p></section>`;
-  $$("[data-lw]").forEach((b) => (b.onclick = () => { S.logWhen = b.dataset.lw; viewLog().catch(fail); }));
-}
 // ================================================================ «استقبال من الموبايل»: customers send files by QR
 function ding() {   // short two-tone chime, no sound file needed
   try {
@@ -1224,10 +1157,8 @@ function sourceCard(src) {
 function drawFileList() {
   $("#sub").innerHTML = `<div class="files-layout">
   <section class="card flist">
-    <div class="row qp-head"><h3 class="grow" style="margin:0">${t("sub_files")}</h3>
-      <button class="btn sm" id="dz" title="${t("drop_title")}">${mi("add")} ${t("import")}</button></div>
     <div class="toolbar">
-      <input type="search" id="q" class="grow" placeholder="${t("search")}" value="${esc(S.q)}">
+      <h3 class="grow" style="margin:0">${t("sub_files")}</h3>
       <select id="sort" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
         `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select>
       <button class="icon-btn" id="viewTgl"></button>
@@ -1252,7 +1183,6 @@ function drawFileList() {
   </section>
   <section id="viewer" class="viewer-pane"></section>
   <aside id="qprint" class="card qprint" aria-label="${t("qp_title")}"></aside></div>`;
-  $("#dz").onclick = importDialog;
   $("#mergeSel").onclick = async (e) => {
     try {
       e.target.disabled = true;
@@ -1261,7 +1191,6 @@ function drawFileList() {
       toast(t("use_result"), "ok"); drawRows(); drawViewer();
     } catch (err) { fail(err); } finally { e.target.disabled = false; }
   };
-  $("#q").oninput = (e) => { S.q = e.target.value; drawRows(); };
   $("#sort").onchange = (e) => { S.sort = e.target.value; drawRows(); };
   $("#viewTgl").onclick = () => {
     S.fview = S.fview === "cards" ? "list" : "cards";
@@ -1297,7 +1226,7 @@ function drawFileList() {
   drawRows();
   drawViewer();
   drawQuickPrint();
-  resizable($(".flist"), { prop: "--w-flist", edge: "end", min: 260, max: 620, keep: () => $("#viewer") });
+  resizable($(".flist"), { prop: "--w-flist", edge: "end", min: 220, max: 620, keep: () => $("#viewer") });
 }
 // source tabs in the Files list; «الحاسبة» = files added on this PC (drag/drop, import, open-with) and tool results
 const SRC_TABS = { all: null, mobile: ["mobile"], telegram: ["telegram"], whatsapp: ["whatsapp"], pc: ["manual", "tool"] };
@@ -1395,7 +1324,7 @@ function drawRows() {
     const n = S.ticked.indexOf(f.id);
     return head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
-      <td class="fname" title="${esc(f.name)}"><span class="kind ${f.kind}">${f.kind === "pdf" ? "PDF" : t("kind_image")}</span>${esc(f.name)}
+      <td class="fname" title="${esc(f.name)}">${fileIcon(f)}${esc(f.name)}
         ${f.source !== "manual" ? `<small class="dim"> · ${srcLabel(f.source)}</small>` : ""}</td>
       <td>${f.pages}</td><td class="small nowrap" title="${fmtTime(f.created)}">${fmtShort(f.created)}</td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
@@ -1474,7 +1403,7 @@ async function drawQuickPrint() {
       <span id="qpErr" class="badge err hidden"></span></div>
     <button type="button" class="btn primary big" id="qpSend">${mi("print")} ${t("qp_print")}</button>`;
   // the panel redraws itself (innerHTML above), so its drag handle goes back on each time
-  resizable(box, { prop: "--w-qp", edge: "start", min: 240, max: 460, keep: () => $("#viewer") });
+  resizable(box, { prop: "--w-qp", edge: "start", min: 210, max: 460, keep: () => $("#viewer") });
   const caps = async () => {
     try {
       const c = await api("printer_caps", fm.printer);
@@ -1747,7 +1676,7 @@ async function printSelected() {
     $("#bRows", m).innerHTML = rows.map((r, i) => {
       const f = fileById(r.fid);
       return `<tr data-i="${i}"><td class="tick-no">${i + 1}</td>
-        <td class="fname" title="${esc(f.name)}"><span class="kind ${f.kind}">${f.kind === "pdf" ? "PDF" : t("kind_image")}</span>${esc(f.name)} <small class="dim">(${f.pages})</small></td>
+        <td class="fname" title="${esc(f.name)}">${fileIcon(f)}${esc(f.name)} <small class="dim">(${f.pages})</small></td>
         <td><input type="number" min="1" max="999" data-k="copies" value="${r.copies}" style="width:64px"></td>
         <td>${colorSel(r.color)}</td><td>${duplexSel(r.duplex)}</td>
         <td><input type="text" class="ltr" data-k="range" value="${esc(r.range)}" placeholder="${t("range_ph")}" style="width:110px"></td>
@@ -1898,7 +1827,7 @@ async function afterImport(results, retry) {
   }
   if (ok) toast(t("imported_n", { n: ok }), "ok");
   await loadFiles();
-  if (S.tab === "files" || S.tab === "dashboard" || S.tab === "viewer" || S.tab === "ids") render();
+  if (S.tab === "files" || S.tab === "viewer" || S.tab === "ids") render();
 }
 async function importDialog() {
   try {
@@ -2672,7 +2601,6 @@ async function pollLoop() {
     if (refresh) {
       await loadFiles();
       if (S.tab === "files" && S.sub === "list") drawFileList();
-      else if (S.tab === "dashboard") render();
     }
     if (S.tab === "print" && (S.jobs.some((j) => !["completed", "error", "cancelled"].includes(j.state)) || !S.jobs.length)) refreshJobs();
     // status bar and the Print tab's counter: every ~1 s while something prints, else every ~6 s
@@ -2696,9 +2624,15 @@ async function boot() {
   applyLang();
   $$("#tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
   $("#setBtn").onclick = openSettings;
-  resizable($(".side"), { prop: "--w-side", edge: "end", min: 180, max: 320, keep: () => $("#view"), keepMin: 640 });
+  resizable($(".side"), { prop: "--w-side", edge: "end", min: 150, max: 320, keep: () => $("#view"), keepMin: 640 });
   $("#drawerBg").onclick = closeSettings;
   $("#dropBtn").onclick = openDrop;
+  $("#addBtn").onclick = importDialog;
+  // side-bar search filters the Files list from any tab
+  $("#gq").oninput = (e) => {
+    S.q = e.target.value;
+    if (S.tab !== "files" || S.sub !== "list") { S.sub = "list"; go("files"); } else drawRows();
+  };
   go("files");   // the workspace (files, preview, quick print) is where the day starts
   loadPrinters().then(refreshStatus).catch(() => {}).then(() => { if (!S.settings.setup_done) firstRunWizard(); });
   setTimeout(checkUpdate, 15000);                 // after start-up work, not during it

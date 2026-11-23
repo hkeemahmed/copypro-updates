@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 # agent workspace and old backups (copies of dist)
 .superpowers/
+.preview/

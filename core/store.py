@@ -100,6 +100,11 @@ class Store:
             sheets INTEGER, faces INTEGER, color INTEGER, duplex INTEGER, status TEXT, created REAL);
         CREATE TABLE IF NOT EXISTS seen(path TEXT PRIMARY KEY, mtime REAL);
         """)
+        # 2.10: the name as received (Word/PowerPoint files are stored converted to PDF), so the list shows the real type
+        if "orig" not in {r[1] for r in self.db.execute("PRAGMA table_info(files)")}:
+            self.db.execute("ALTER TABLE files ADD COLUMN orig TEXT")
+            self.db.execute("UPDATE files SET orig=(SELECT name FROM imports WHERE file_id=files.id AND status='ok' ORDER BY id LIMIT 1)")
+            self.db.commit()
         self.settings_path = self.home / "settings.json"
         self._settings = self._load_settings()
         self.events, self.seq = [], 0
@@ -220,8 +225,8 @@ class Store:
     def _add(self, path, name, kind, pages, source, sender, digest, orig_name=None):
         with self.lock:
             cur = self.db.execute(
-                "INSERT INTO files(name,path,sha,kind,pages,size,source,sender,created) VALUES(?,?,?,?,?,?,?,?,?)",
-                (name, str(path), digest, kind, pages, Path(path).stat().st_size, source, sender, time.time()))
+                "INSERT INTO files(name,path,sha,kind,pages,size,source,sender,created,orig) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (name, str(path), digest, kind, pages, Path(path).stat().st_size, source, sender, time.time(), orig_name or name))
             fid = cur.lastrowid
             self._log(fid, orig_name or name, source, sender, "ok")
             row = self.get_file(fid)
