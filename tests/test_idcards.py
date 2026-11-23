@@ -184,8 +184,8 @@ def test_layout_family_overflow():
 def test_layout_passport_and_mixed():
     cards = [{"kind": "passport", "front": "p", "back": None}] * 4 + [{"kind": "unified", "front": "f", "back": "b"}]
     pages = idcards.layout(cards, idcards.DEFAULT_SIZES)
-    assert [len(p) for p in pages] == [3, 1, 2], [len(p) for p in pages]   # 3 passports, 1 passport, unified on its own page
-    assert {cards[s["card"]]["kind"] for s in pages[2]} == {"unified"}
+    assert [len(p) for p in pages] == [3, 3], [len(p) for p in pages]   # kinds share a sheet, in the order added
+    assert [s["card"] for s in pages[1]] == [3, 4, 4]
 
 
 def test_layout_wide_two_sided_stacks():

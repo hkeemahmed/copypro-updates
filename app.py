@@ -28,7 +28,7 @@ from core import mobile, pdftools, printing
 from core.errors import AppError
 from core.store import SUPPORTED, Store, unique_path
 
-VERSION = "2.10.0"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
+VERSION = "2.10.1"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 HOME = single.HOME
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"

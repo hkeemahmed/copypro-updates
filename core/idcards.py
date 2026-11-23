@@ -686,7 +686,8 @@ def _split_pages(cards, idx, size, margin, gap, front):
 
 
 def layout(cards, sizes, space=None, front="right", split=False):
-    """Default placements: pages of slots {card, side, x, y, w, h} in mm. Kinds never share a page.
+    """Default placements: pages of slots {card, side, x, y, w, h} in mm. Cards fill sheets in the order they were added,
+    kinds mixed; only split mode keeps each kind on its own sheets (its grid needs one cell size).
     space: {margin, gap} in mm (the id_spacing setting); None = 5 mm margin, 4 mm gap.
     front: "right" | "left", the front's place when both sides fit on one row (the id_front setting).
     split: fronts on one sheet and backs on the next (for two-sided printing), see _split_pages."""
@@ -704,19 +705,18 @@ def layout(cards, sizes, space=None, front="right", split=False):
             raise AppError("bad_value", kind)                  # bigger than the page inside the margins, upright too
         if split:
             pages += _split_pages(cards, [i for i, c in enumerate(cards) if c["kind"] == kind], sizes[kind], margin, gap, front)
-            continue
-        page, y = [], margin
-        for i, c in enumerate(cards):
-            if c["kind"] != kind:
-                continue
-            bh, slots = _blocks(c, sizes[kind], margin, gap, front)
-            if page and y + bh > PAGE_H - margin:
-                pages.append(page)
-                page, y = [], margin
-            page += [{"card": i, "side": side, "x": x, "y": y + dy, "w": sw, "h": sh} for side, x, dy, sw, sh in slots]
-            y += bh + gap
-        if page:
+    if split:
+        return pages
+    page, y = [], margin
+    for i, c in enumerate(cards):
+        bh, slots = _blocks(c, sizes[c["kind"]], margin, gap, front)
+        if page and y + bh > PAGE_H - margin:
             pages.append(page)
+            page, y = [], margin
+        page += [{"card": i, "side": side, "x": x, "y": y + dy, "w": sw, "h": sh} for side, x, dy, sw, sh in slots]
+        y += bh + gap
+    if page:
+        pages.append(page)
     return pages
 
 
