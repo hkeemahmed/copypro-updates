@@ -1158,15 +1158,14 @@ function drawFileList() {
   $("#sub").innerHTML = `<div class="files-layout">
   <section class="card flist">
     <div class="toolbar">
-      <h3 class="grow" style="margin:0">${t("sub_files")}</h3>
-      <select id="sort" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
+      <select id="when" class="grow" aria-label="${t("when_all")}" title="${t("when_all")}">${["all", "today", "yesterday", "week", "month"].map((k) =>
+        `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select>
+      <select id="sort" class="grow" aria-label="${t("sort_by")}" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
         `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select>
       <button class="icon-btn" id="viewTgl"></button>
       <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button>
     </div>
-    <div class="row src-row"><div class="chips" id="srcChips"></div><span class="grow"></span>
-      <select id="when" title="${t("when_all")}">${["all", "today", "yesterday", "week", "month"].map((k) =>
-        `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select></div>
+    <div class="row src-row"><div class="chips" id="srcChips"></div></div>
     <div id="daySum" class="small dim" style="margin-bottom:6px"></div>
     <div class="table-wrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="tickAll"></th><th></th>
       <th>${t("col_file")}</th><th></th></tr></thead>
