@@ -155,6 +155,7 @@ tr.grp-row td { padding: 6px 4px 2px; background: transparent !important; border
 .clean-cmp img { width: 100%; max-height: 56vh; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 8px; transition: opacity .2s; }
 .mi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; vertical-align: -2px; }
 .side .tabs .ti .mi { font-size: 18px; }
+.si { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; }
 /* ---------- file cards (first-page picture) ---------- */
 table.cards-mode thead { display: none; }
 table.cards-mode td { padding: 0; border: 0; }
@@ -601,3 +602,7 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 .badge.pst { padding: 1px 7px; font-size: 11px; }
 .side .tabs button .tab-count.new { color: var(--warn); background: var(--warn-bg); background-image: none; }
 .side .tabs button.on .tab-count.new { background: #fff; color: var(--warn); }
+/* 2.13 work list: «انطبعت اليوم» divider and the show-older row; the full print form in the side panel */
+.flist tr.sep-row td { padding: 10px 6px 4px; font-size: 12px; color: var(--dim); border-bottom: 0; background: none; }
+.flist tr.sep-row .btn { width: 100%; justify-content: center; }
+#drawer > #pform { margin: 0 0 12px; }

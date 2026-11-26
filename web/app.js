@@ -81,7 +81,8 @@ const I18N = {
   sub_files: ["الملفات", "Files"], sub_log: ["سجل الاستلام", "Received log"], sub_print: ["الطباعة والطابور", "Printing and queue"],
   step_pick: ["اختر الملف", "Pick a file"], step_edit: ["راجع وعدّل", "Review and edit"], step_print: ["اطبع", "Print"],
   id_step_add: ["أضف البطاقات", "Add the cards"], id_step_crop: ["قص وحسّن", "Crop and enhance"], id_step_sheet: ["ورقة الطباعة", "Print sheet"],
-  pst_all: ["كل الحالات", "Any status"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
+  pst_work: ["قائمة الشغل", "Work list"], pst_all: ["كل الملفات", "All files"],
+  printed_today: ["انطبعت اليوم", "Printed today"], old_show: ["عرض {n} مطبوعة أقدم من يوم", "Show {n} printed over a day ago"], old_hide: ["إخفاء المطبوعة الأقدم", "Hide older printed"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
   st_new: ["جديد", "New"], st_printed: ["طُبع", "Printed"], new_n: ["{n} ملف ما انطبع بعد", "{n} file(s) not printed yet"],
   drop_title: ["اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose"],
   supported: ["PDF، صور (JPG, PNG, TIFF, BMP, WEBP, GIF)، Word, Excel, PowerPoint, ODT, RTF, TXT, CSV", "PDF, images, Word, Excel, PowerPoint, ODT, RTF, TXT, CSV"],
@@ -324,7 +325,7 @@ const V = $("#view");
 
 // ---------------------------------------------------------------- state
 const S = {
-  tab: "files", psub: "print", pst: "all", settings: {}, files: [], ticked: [], current: null, anchor: null,
+  tab: "files", psub: "print", pst: "work", showOld: false, settings: {}, files: [], ticked: [], current: null, anchor: null,
   src: "all",
   fview: (() => { try { return localStorage.getItem("copypro.fview") || "cards"; } catch (_) { return "cards"; } })(),
   jobsHidden: (() => { try { return !!localStorage.getItem("jobsHidden"); } catch (_) { return false; } })(),
@@ -406,6 +407,13 @@ const MI = { home: "E80F", folder: "E8B7", print: "E749", chart: "E9D2", upload:
   copy: "E8C8", paste: "E77F", add: "E710", zoomin: "E8A3", zoomout: "E71F",
   view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D", history: "E81C" };
 const mi = (name) => `<span class="mi" aria-hidden="true">&#x${MI[name]};</span>`;
+// drawn SVG icons (Lucide shapes) for the side bar, where the font glyphs looked off
+const SI = {
+  files: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  ids: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.17 15a3 3 0 0 1 5.66 0M16 10h2M16 14h2"/>',
+  print: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+  import: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 15h6M12 18v-6"/>' };
+const si = (name) => `<svg class="si" viewBox="0 0 24 24" aria-hidden="true">${SI[name]}</svg>`;
 // a dropdown under a button: items are {icon, label, fn, danger, off} or "-" for a divider line
 function popMenu(anchor, items) {
   $$(".pop").forEach((m) => m.remove());
@@ -445,12 +453,11 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  const TAB_IC = { files: "folder", ids: "idcard", print: "history" };
-  $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
+  $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${si(b.dataset.tab)}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
   $("#setBtn").innerHTML = `${mi("settings")} ${t("settings")}`;
-  $("#addBtn").innerHTML = `${mi("add")} ${t("import")}`;
+  $("#addBtn").innerHTML = `${si("import")} ${t("import")}`;
   $("#gq").placeholder = t("search");
   $("#dropText").textContent = t("drop_here");
   applyTheme(S.settings.theme || "light");
@@ -1182,7 +1189,7 @@ function drawFileList() {
         `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select>
       <select id="sort" class="grow" aria-label="${t("sort_by")}" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
         `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select>
-      <select id="pst" class="grow" aria-label="${t("pst_all")}" title="${t("pst_all")}">${["all", "new", "done"].map((k) =>
+      <select id="pst" class="grow" aria-label="${t("pst_work")}" title="${t("pst_work")}">${["work", "new", "done", "all"].map((k) =>
         `<option value="${k}" ${S.pst === k ? "selected" : ""}>${t("pst_" + k)}</option>`).join("")}</select>
       <button class="icon-btn" id="viewTgl"></button>
       <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button>
@@ -1273,12 +1280,22 @@ function filtered() {
   const range = { all: [0, Infinity], today: [day, Infinity], yesterday: [day - 86400, day], week: [startOf("week"), Infinity], month: [startOf("month"), Infinity] }[S.when];
   const src = SRC_TABS[S.src];
   const list = S.files.filter((f) => (!q || f.name.toLowerCase().includes(q)) && f.created >= range[0] && f.created < range[1]
-    && (!src || src.includes(f.source)) && (S.pst === "all" || (S.pst === "new" ? isNew(f) : f.printed > 0)));
+    && (!src || src.includes(f.source)) && (S.pst === "all" || (S.pst === "work" ? S.showOld || !isOld(f) : S.pst === "new" ? isNew(f) : f.printed > 0)));
   const cmp = {
     new: (a, b) => b.created - a.created, old: (a, b) => a.created - b.created, name: (a, b) => a.name.localeCompare(b.name, LANG),
     size: (a, b) => b.size - a.size, pages: (a, b) => b.pages - a.pages, source: (a, b) => a.source.localeCompare(b.source) || b.created - a.created,
   }[S.sort];
-  return list.sort(cmp);
+  list.sort(cmp);
+  return S.pst === "work" ? [...list.filter(isNew), ...list.filter((f) => !isNew(f))] : list;   // still to print first
+}
+// work list: printed over a day ago (or, from before 2.12, received over a day ago) drops out of view
+const isOld = (f) => !isNew(f) && Date.now() / 1000 - (f.printed || f.created) > 86400;
+// after sending a job: the next file in the list that is still to print
+function nextToPrint() {
+  const next = filtered().find((f) => isNew(f) && f.id !== S.current);
+  if (!next || S.tab !== "files") return;
+  S.current = next.id;
+  drawRows(); drawViewer();
 }
 // Files one customer sent together: next to each other in the newest/oldest order, same source and sender,
 // each within 30 min of the one before. Only runs of 2+ make a group (a lone file needs no header).
@@ -1344,14 +1361,18 @@ function drawRows() {
     }).join("")}</div></td></tr>` : `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
     loadCardThumbs(rows);
     $("#tickAllCards")?.addEventListener("change", (e) => { S.ticked = e.target.checked ? list.map((f) => f.id) : []; drawRows(); });
-  } else rows.innerHTML = list.map((f) => {
+  } else rows.innerHTML = list.map((f, i) => {
     const n = S.ticked.indexOf(f.id);
-    return head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
+    const sep = S.pst === "work" && !isNew(f) && (i === 0 || isNew(list[i - 1])) ? `<tr class="sep-row"><td colspan="4">${t("printed_today")}</td></tr>` : "";
+    return sep + head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
         <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
+  const old = S.pst === "work" ? S.files.filter(isOld).length : 0;
+  if (old) rows.insertAdjacentHTML("beforeend", `<tr class="sep-row"><td colspan="4"><button type="button" class="btn sm ghost" id="oldTgl">${S.showOld ? t("old_hide") : t("old_show", { n: fmtNum(old) })}</button></td></tr>`);
+  $("#oldTgl")?.addEventListener("click", () => { S.showOld = !S.showOld; drawRows(); });
   const pages = list.reduce((a, f) => a + f.pages, 0), size = list.reduce((a, f) => a + f.size, 0);
   $("#daySum").textContent = t("day_sum", { n: list.length, p: fmtNum(pages), s: fmtSize(size) });
   $(".sel-bar")?.classList.toggle("show", S.ticked.length > 0);
@@ -1417,7 +1438,7 @@ async function drawQuickPrint() {
       <button type="button" class="btn sm ghost" id="qpMinus" aria-label="${t("qp_less")}">−</button>
       <input type="number" id="qpCopies" min="1" max="999" value="${fm.copies}" aria-label="${t("copies")}">
       <button type="button" class="btn sm ghost" id="qpPlus" aria-label="${t("qp_more")}">+</button></div></div>
-    <button type="button" class="btn sm ghost qp-adv" id="qpAdv">${t("qp_adv")} ←</button>
+    <button type="button" class="btn sm ghost qp-adv" id="qpAdv" aria-haspopup="dialog">${mi("settings")} ${t("qp_adv")}</button>
     <div class="qp-sum"><div class="row small dim"><span id="qpSheets"></span><span class="grow"></span><span id="qpUnit"></span></div>
       <label class="qp-total"><b>${t("qp_total")}</b>
         <input type="text" id="qpPrice" inputmode="numeric" autocomplete="off" aria-label="${t("qp_price_label")}" title="${t("qp_price_hint")}">
@@ -1442,7 +1463,7 @@ async function drawQuickPrint() {
   $("#qpMinus").onclick = () => setCopies(fm.copies - 1);
   $("#qpPlus").onclick = () => setCopies(fm.copies + 1);
   $("#qpCopies").onchange = (e) => setCopies(parseInt(e.target.value, 10));
-  $("#qpAdv").onclick = () => go("print");
+  $("#qpAdv").onclick = openAdvPrint;
   // the price box: the computed price, which the owner can overwrite for this customer (a discount, a round sum)
   $("#qpPrice").oninput = (e) => {
     const digits = e.target.value.replace(/[^\d٠-٩]/g, "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
@@ -1466,6 +1487,7 @@ async function drawQuickPrint() {
       toast(t("job_sent"), "ok");
       for (const w of r.warnings) toast(t(w), "");
       refreshStatus();
+      if (S.ticked.length < 2) nextToPrint();
     } catch (err) { fail(err); } finally { btn.disabled = false; }
   };
   caps();
@@ -2143,6 +2165,27 @@ async function viewPrint() {
   const bindSub = () => $$("[data-psub]").forEach((b) => (b.onclick = () => { S.psub = b.dataset.psub; viewPrint().catch(fail); }));
   if (S.psub === "log") { V.innerHTML = `${sub}<div id="sub"></div>`; bindSub(); return drawLog(); }
   await Promise.all([loadFiles(), loadPrinters()]);
+  V.innerHTML = `${sub}<div class="print-grid">${pformHTML()}
+  <div class="right-col">
+    <section class="card"><h3>${mi("view")} ${t("preview_btn")}<small class="dim" id="pvInfo"></small><span class="grow"></span>
+      <button class="btn sm ghost" id="pPreview" title="${t("preview_t")}">⤢ ${t("preview_big")}</button></h3><div id="pvBox" class="pv-inline"></div></section>
+    <section class="card"><h3><button class="btn sm ghost" id="jobsToggle" title="${t("jobs_toggle")}">${S.jobsHidden ? "▸" : "▾"}</button>${t("jobs_t")}</h3>
+      <div id="jobsBox" class="${S.jobsHidden ? "hidden" : ""}"></div></section>
+  </div></div>`;
+  $("#jobsToggle").onclick = (e) => {
+    S.jobsHidden = !S.jobsHidden;
+    try { localStorage.setItem("jobsHidden", S.jobsHidden ? "1" : ""); } catch (_) {}
+    $("#jobsBox").classList.toggle("hidden", S.jobsHidden);
+    e.currentTarget.textContent = S.jobsHidden ? "▸" : "▾";
+  };
+  $("#pPreview").onclick = printPreview;
+  bindSub();
+  resizable($("#pform"), { prop: "--w-pform", edge: "end", min: 300, max: 640, keep: () => $(".right-col") });
+  bindPrintForm();
+  refreshJobs();
+}
+// the full print form (#pform): in the Log tab, and in the side panel «خيارات متقدمة» opened from the Inbox
+function pformHTML() {
   const cur = fileById(S.current);
   const multi = S.ticked.length > 1;
   const fm = S.form || (S.form = { ...FORM0 });
@@ -2154,8 +2197,7 @@ async function viewPrint() {
   const vselN = S.vsel.fid === S.current ? S.vsel.pages.size : 0;
   if (fm.range === "list" && !vselN) fm.range = "all";
   const opt = (v, label, sel) => `<option value="${v}" ${String(sel) === String(v) ? "selected" : ""}>${label}</option>`;
-  V.innerHTML = `${sub}<div class="print-grid">
-  <section class="card print-form" id="pform"><h3>${mi("print")} ${t("print_center")}</h3>
+  return `<section class="card print-form" id="pform"><h3>${mi("print")} ${t("print_center")}</h3>
     <div class="summary"><span class="dim">${t("summary")}</span><b id="sumSheets">—</b><span id="sumFaces" class="dim"></span><span id="sumErr" class="badge err hidden"></span>
       <span class="sum-price"><span class="dim">${t("price")}</span> <b id="sumPrice">—</b></span></div>
     <div class="field"><span>${t("presets")}</span><div class="presets" id="presets"></div><small class="dim">${t("preset_hint")}</small></div>
@@ -2185,24 +2227,23 @@ async function viewPrint() {
     <label class="check" id="sepBox"><input type="checkbox" id="pSep" ${fm.separator ? "checked" : ""}>${t("separator")}</label>
     <div id="capNote" class="note hidden"></div>
     <button class="btn primary big" id="pSend">${t("send")}</button>
-  </section>
-  <div class="right-col">
-    <section class="card"><h3>${mi("view")} ${t("preview_btn")}<small class="dim" id="pvInfo"></small><span class="grow"></span>
-      <button class="btn sm ghost" id="pPreview" title="${t("preview_t")}">⤢ ${t("preview_big")}</button></h3><div id="pvBox" class="pv-inline"></div></section>
-    <section class="card"><h3><button class="btn sm ghost" id="jobsToggle" title="${t("jobs_toggle")}">${S.jobsHidden ? "▸" : "▾"}</button>${t("jobs_t")}</h3>
-      <div id="jobsBox" class="${S.jobsHidden ? "hidden" : ""}"></div></section>
-  </div></div>`;
-  $("#jobsToggle").onclick = (e) => {
-    S.jobsHidden = !S.jobsHidden;
-    try { localStorage.setItem("jobsHidden", S.jobsHidden ? "1" : ""); } catch (_) {}
-    $("#jobsBox").classList.toggle("hidden", S.jobsHidden);
-    e.currentTarget.textContent = S.jobsHidden ? "▸" : "▾";
-  };
+  </section>`;
+}
+// «خيارات متقدمة» from the Inbox: the same full form in the side panel, without leaving the file
+async function openAdvPrint() {
+  try { await loadPrinters(); } catch (e) { return fail(e); }
+  const d = $("#drawer");
+  d.innerHTML = `<div class="drawer-head"><h2 class="grow">${t("qp_adv")}</h2>
+      <button class="btn sm ghost" id="pPreview" title="${t("preview_t")}">${mi("view")} ${t("preview_big")}</button>
+      <button class="icon-btn" id="drClose" title="${t("close")}" aria-label="${t("close")}">✕</button></div>
+    ${pformHTML()}
+    <section class="card"><h3>${t("preview_btn")}<small class="dim" id="pvInfo"></small></h3><div id="pvBox" class="pv-inline"></div></section>`;
+  d.classList.remove("hidden");
+  $("#drawerBg").classList.remove("hidden");
+  $("#drClose").onclick = closeSettings;
   $("#pPreview").onclick = printPreview;
-  bindSub();
-  resizable($("#pform"), { prop: "--w-pform", edge: "end", min: 300, max: 640, keep: () => $(".right-col") });
+  resizable(d, { prop: "--w-drawer", edge: "start", min: 420, max: 960 });
   bindPrintForm();
-  refreshJobs();
 }
 function readForm() {
   const fm = S.form;
@@ -2380,6 +2421,7 @@ async function sendPrint() {
     toast(t("job_sent"), "ok");
     for (const w of r.warnings) toast(t(w), "");
     refreshJobs();
+    if ($("#drawer #pform")) { closeSettings(); nextToPrint(); }
   } catch (e) { fail(e); } finally { btn.disabled = false; }
 }
 // one copy, rendered by the same layout code the printer gets: paper, auto-turn, fit, blank backs
