@@ -107,9 +107,16 @@ def test_all():
     # printing on the simulated printer, with resume-from-sheet
     st.update_settings({"chunk": 2})
     mgr = printing.PrintManager(st)
+    assert st.get_file(a["id"])["printed"] is None   # a new file is «جديد» until a job of it completes
     j = mgr.submit({"printer": printing.SIM, "files": [a["id"]], "copies": 1})["job"]
     j = wait(mgr, j["id"])
     assert j["state"] == "completed" and j["done"] == 5 and len(j["outputs"]) == 3, j
+    for _ in range(100):   # marked in the job's finally, just after the state turns completed
+        if st.get_file(a["id"])["printed"]:
+            break
+        time.sleep(0.02)
+    assert st.get_file(a["id"])["printed"] > 0
+    assert any(e["kind"] == "printed" and a["id"] in e["ids"] for e in st.poll(0)["events"])
     assert pdftools.inspect(j["outputs"][0])[1] == 2
     mgr.action(j["id"], "restart", 4)
     j2 = wait(mgr, j["id"])

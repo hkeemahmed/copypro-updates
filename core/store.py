@@ -105,6 +105,11 @@ class Store:
             self.db.execute("ALTER TABLE files ADD COLUMN orig TEXT")
             self.db.execute("UPDATE files SET orig=(SELECT name FROM imports WHERE file_id=files.id AND status='ok' ORDER BY id LIMIT 1)")
             self.db.commit()
+        # 2.12: when the file was last printed (NULL = not yet; 0 = older than this column, state unknown)
+        if "printed" not in {r[1] for r in self.db.execute("PRAGMA table_info(files)")}:
+            self.db.execute("ALTER TABLE files ADD COLUMN printed REAL")
+            self.db.execute("UPDATE files SET printed=0")
+            self.db.commit()
         self.settings_path = self.home / "settings.json"
         self._settings = self._load_settings()
         self.events, self.seq = [], 0
@@ -399,6 +404,15 @@ class Store:
                                   (name, printer, sheets, faces, int(color), int(duplex), "queued", time.time()))
             self.db.commit()
             return cur.lastrowid
+
+    def mark_printed(self, ids):
+        ids = [int(i) for i in ids if i]
+        if not ids:
+            return
+        with self.lock:
+            self.db.executemany("UPDATE files SET printed=? WHERE id=?", [(time.time(), i) for i in ids])
+            self.db.commit()
+        self.emit("printed", ids=ids)
 
     def set_job_status(self, rid, status):
         with self.lock:

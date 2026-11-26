@@ -583,6 +583,8 @@ class Job:
             self.docs, self.pdfs = {}, {}
             if self.rid:
                 self.mgr.store.set_job_status(self.rid, self.state)
+                if self.state == "completed":
+                    self.mgr.store.mark_printed(self.o.get("files") or [])   # an ID sheet's job carries [0]: no file to mark
 
     def start(self):
         self.thread = threading.Thread(target=self.run, daemon=True, name=f"job{self.id}")

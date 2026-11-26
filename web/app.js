@@ -4,8 +4,8 @@
 // ---------------------------------------------------------------- i18n [ar, en]
 const I18N = {
   tagline: ["نظام مكتب الاستنساخ", "Copy-shop system"],
-  tab_dashboard: ["لوحة التحكم", "Dashboard"], tab_files: ["الملفات", "Files"],
-  tab_viewer: ["المستعرض", "Viewer"], tab_print: ["الطباعة", "Print"], tab_log: ["السجل", "Log"],
+  tab_dashboard: ["لوحة التحكم", "Dashboard"], tab_files: ["الوارد", "Inbox"],
+  tab_viewer: ["المستعرض", "Viewer"], tab_print: ["السجل", "Log"], tab_log: ["السجل", "Log"],
   tab_ids: ["الهويات", "ID cards"], mm: ["ملم", "mm"],
   id_kind: ["نوع المستمسك", "Document type"], idk_unified: ["البطاقة الموحدة", "National ID card"], idk_passport: ["جواز السفر", "Passport"],
   idk_residence: ["بطاقة السكن", "Residence card"], idk_ration: ["البطاقة التموينية", "Ration card"],
@@ -78,7 +78,11 @@ const I18N = {
   office_ok: ["متوفر عبر {w}", "Available via {w}"], office_none: ["غير متوفر — ثبّت Microsoft Office أو LibreOffice", "Not available — install Microsoft Office or LibreOffice"],
   version: ["الإصدار", "Version"], settings_saved: ["تم حفظ الإعدادات", "Settings saved"],
   // files
-  sub_files: ["الملفات", "Files"], sub_log: ["سجل الاستيراد", "Import log"],
+  sub_files: ["الملفات", "Files"], sub_log: ["سجل الاستلام", "Received log"], sub_print: ["الطباعة والطابور", "Printing and queue"],
+  step_pick: ["اختر الملف", "Pick a file"], step_edit: ["راجع وعدّل", "Review and edit"], step_print: ["اطبع", "Print"],
+  id_step_add: ["أضف البطاقات", "Add the cards"], id_step_crop: ["قص وحسّن", "Crop and enhance"], id_step_sheet: ["ورقة الطباعة", "Print sheet"],
+  pst_all: ["كل الحالات", "Any status"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
+  st_new: ["جديد", "New"], st_printed: ["طُبع", "Printed"], new_n: ["{n} ملف ما انطبع بعد", "{n} file(s) not printed yet"],
   drop_title: ["اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose"],
   supported: ["PDF، صور (JPG, PNG, TIFF, BMP, WEBP, GIF)، Word, Excel, PowerPoint, ODT, RTF, TXT, CSV", "PDF, images, Word, Excel, PowerPoint, ODT, RTF, TXT, CSV"],
   src_telegram_t: ["تلغرام ديسكتوب", "Telegram Desktop"], src_whatsapp_t: ["واتساب ديسكتوب", "WhatsApp Desktop"],
@@ -133,7 +137,7 @@ const I18N = {
   view: ["عرض", "View"], print: ["طباعة", "Print"],
   // viewer
   f_of: ["ملف {i} من {n}", "File {i} of {n}"], f_prev: ["الملف السابق", "Previous file"], f_next: ["الملف التالي", "Next file"],
-  pick_file: ["استورد ملفاً أو اختر واحداً من تبويب الملفات", "Import a file or pick one in Files"],
+  pick_file: ["استورد ملفاً أو اختر واحداً من تبويب الوارد", "Import a file or pick one in Inbox"],
   pg_sel_n: ["صفحات محددة: {n}", "Selected pages: {n}"], select_all: ["تحديد الكل", "Select all"],
   page_of: ["صفحة {i} من {n}", "Page {i} of {n}"], prev: ["السابقة", "Previous"], next: ["التالية", "Next"],
   pg_hint: ["انقر لتحديد صفحات للطباعة • نقرتان للمعاينة الكبيرة", "Click to select pages to print • double-click to enlarge"],
@@ -222,7 +226,7 @@ const I18N = {
   cmp_t: ["ضغط الملف", "Compress file"], cmp_d: ["تصغير حجم الملف بإعادة ضغط الصور.", "Make the file smaller by recompressing images."],
   cmp_light: ["خفيف (أفضل جودة)", "Light (best quality)"], cmp_medium: ["متوسط (موصى به)", "Medium (recommended)"], cmp_strong: ["قوي (أصغر حجم)", "Strong (smallest)"],
   cmp_btn: ["ضغط", "Compress"], cmp_done: ["تم الضغط: {a} ← {b}", "Compressed: {a} → {b}"], cmp_none: ["الملف مضغوط أصلاً، لم يتغير الحجم", "Already compact; size unchanged"],
-  img_t: ["صور إلى PDF", "Images to PDF"], img_d: ["كل صورة في ورقة A4 مستقلة (الاتجاه حسب الصورة). تُستخدم الصور المحددة ✓ في تبويب الملفات بترتيب التحديد، أو الصورة المفتوحة.", "Each image on its own A4 sheet. Uses the ticked images (tick order) or the open image."],
+  img_t: ["صور إلى PDF", "Images to PDF"], img_d: ["كل صورة في ورقة A4 مستقلة (الاتجاه حسب الصورة). تُستخدم الصور المحددة ✓ في تبويب الوارد بترتيب التحديد، أو الصورة المفتوحة.", "Each image on its own A4 sheet. Uses the ticked images (tick order) or the open image."],
   img_btn: ["تحويل {n} صورة", "Convert {n} image(s)"], use_result: ["تم وتحديد الملف الجديد", "Done; the new file is selected"],
   print_this: ["طباعة هذا الملف", "Print this file"],
   // print
@@ -295,7 +299,7 @@ const I18N = {
   office_not_available: ["لتحويل ملفات Word/Excel/PowerPoint يجب تثبيت Microsoft Office أو LibreOffice", "Install Microsoft Office or LibreOffice to convert Office files"],
   convert_failed: ["فشل تحويل الملف إلى PDF", "Conversion to PDF failed"],
   page_out_of_range: ["رقم صفحة خارج النطاق", "Page number out of range"], bad_page_range: ["صيغة نطاق الصفحات غير صحيحة", "Invalid page range"],
-  no_pages_selected: ["لم يتم تحديد صفحات", "No pages selected"], need_images: ["اختر صوراً (✓) من تبويب الملفات", "Tick images in Files"],
+  no_pages_selected: ["لم يتم تحديد صفحات", "No pages selected"], need_images: ["اختر صوراً (✓) من تبويب الوارد", "Tick images in Inbox"],
   printer_not_found: ["الطابعة غير موجودة", "Printer not found"], paper_not_supported: ["حجم الورق غير مدعوم في هذه الطابعة", "Paper size not supported by this printer"],
   duplex_not_supported: ["الطباعة على الوجهين غير مدعومة في هذه الطابعة", "This printer does not support two-sided printing"],
   printer_is_mono: ["الطابعة أبيض وأسود فقط؛ ستُطبع بدون ألوان", "Printer is black & white only"],
@@ -320,7 +324,7 @@ const V = $("#view");
 
 // ---------------------------------------------------------------- state
 const S = {
-  tab: "files", sub: "list", settings: {}, files: [], ticked: [], current: null, anchor: null,
+  tab: "files", psub: "print", pst: "all", settings: {}, files: [], ticked: [], current: null, anchor: null,
   src: "all",
   fview: (() => { try { return localStorage.getItem("copypro.fview") || "cards"; } catch (_) { return "cards"; } })(),
   jobsHidden: (() => { try { return !!localStorage.getItem("jobsHidden"); } catch (_) { return false; } })(),
@@ -400,7 +404,7 @@ const confirmBox = (html, okLabel = t("confirm"), danger = true) =>
 const MI = { home: "E80F", folder: "E8B7", print: "E749", chart: "E9D2", upload: "E898", phone: "E8EA", settings: "E713",
   doc: "E8A5", page: "E7C3", check: "E73E", list: "EA37", grid: "F0E2", tiles: "ECA5", delete: "E74D", save: "E74E", idcard: "E779",
   copy: "E8C8", paste: "E77F", add: "E710", zoomin: "E8A3", zoomout: "E71F",
-  view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D" };
+  view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D", history: "E81C" };
 const mi = (name) => `<span class="mi" aria-hidden="true">&#x${MI[name]};</span>`;
 // a dropdown under a button: items are {icon, label, fn, danger, off} or "-" for a divider line
 function popMenu(anchor, items) {
@@ -441,7 +445,7 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  const TAB_IC = { files: "folder", ids: "idcard", print: "print" };
+  const TAB_IC = { files: "folder", ids: "idcard", print: "history" };
   $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
@@ -452,6 +456,7 @@ function applyLang() {
   applyTheme(S.settings.theme || "light");
   updateSimBadge();
   drawStatus();   // the tab labels were just rewritten: put the Print tab's counter back
+  drawNewCount();
 }
 function updateSimBadge() {
   const on = S.noPrinters || S.settings.simulate;
@@ -488,7 +493,24 @@ async function loadFiles() {
   const ids = new Set(S.files.map((f) => f.id));
   S.ticked = S.ticked.filter((i) => ids.has(i));
   if (!ids.has(S.current)) S.current = S.files[0]?.id ?? null;
+  drawNewCount();
 }
+// printed: null = not printed yet, 0 = from before 2.12 (unknown, shown as neither), else when
+const isNew = (f) => f.printed == null;
+// the Inbox tab's counter: files that came in and were not printed yet
+function drawNewCount() {
+  const tab = $('#tabs button[data-tab="files"]');
+  if (!tab) return;
+  tab.querySelector(".tab-count")?.remove();
+  const n = S.files.filter(isNew).length;
+  if (!n) return;
+  const c = document.createElement("span");
+  c.className = "tab-count new";
+  c.textContent = fmtNum(n);
+  c.title = t("new_n", { n });
+  tab.appendChild(c);
+}
+const stepH = (n, key) => `<span class="step-n" aria-hidden="true">${LANG === "ar" ? "١٢٣"[n - 1] : n}</span>${t(key)}`;
 // switching tabs reuses a list fetched in the last 15 s (asking Windows for printers each time was the slow part)
 let printersAt = 0;
 async function loadPrinters(force = false) {
@@ -538,12 +560,12 @@ async function viewIds() {
     <button class="btn primary" id="idPrint" ${has ? "" : "disabled"}>${mi("print")} ${t("print")}</button>
   </section>
   <div class="ids-grid">
-    <section class="card"><h3>${t("id_photos")}</h3><p class="dim">${t("id_photos_hint")}</p>
+    <section class="card"><h3 class="step-h">${stepH(1, "id_step_add")}</h3><p class="dim">${t("id_photos_hint")}</p>
       <div class="id-pick">${imgs.map((f) => `<div class="id-ph-w"><button class="id-ph" data-fid="${f.id}" title="${esc(f.name)}"><img data-thumb="${f.id}" alt=""><small>${esc(f.name)}</small></button>
           <button class="id-ph-del" data-del="${f.id}" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></div>`).join("")
         || `<div class="empty">${t("id_no_photos")}</div>`}</div></section>
-    <section class="card"><h3>${t("id_cards")}</h3><div id="idRows"></div></section>
-    <section class="card"><div class="row"><h3 class="grow">${t("id_preview")}</h3>
+    <section class="card"><h3 class="step-h">${stepH(2, "id_step_crop")}</h3><div id="idRows"></div></section>
+    <section class="card"><div class="row"><h3 class="grow step-h">${stepH(3, "id_step_sheet")}</h3>
       <button class="btn sm" id="idAddPage" ${has ? "" : "disabled"}>${mi("add")} ${t("id_add_page")}</button>
       <button class="btn sm" id="idReset" ${I.moved ? "" : "disabled"}>${t("id_reset")}</button></div>
       <div id="idPages" class="id-pages"></div></section>
@@ -1136,11 +1158,8 @@ function drawSources() {
 
 // ================================================================ TAB 2: files
 function viewFiles() {
-  V.innerHTML = `<div class="subtabs">
-      <button class="chip ${S.sub === "list" ? "on" : ""}" data-sub="list">${t("sub_files")}</button>
-      <button class="chip ${S.sub === "log" ? "on" : ""}" data-sub="log">${t("sub_log")}</button></div><div id="sub"></div>`;
-  $$("[data-sub]").forEach((b) => (b.onclick = () => { S.sub = b.dataset.sub; viewFiles(); }));
-  if (S.sub === "log") drawLog(); else drawFileList();
+  V.innerHTML = `<div id="sub"></div>`;
+  drawFileList();
 }
 function sourceCard(src) {
   const s = S.settings, on = s[`${src}_watch`];
@@ -1157,11 +1176,14 @@ function sourceCard(src) {
 function drawFileList() {
   $("#sub").innerHTML = `<div class="files-layout">
   <section class="card flist">
+    <h3 class="step-h">${stepH(1, "step_pick")}</h3>
     <div class="toolbar">
       <select id="when" class="grow" aria-label="${t("when_all")}" title="${t("when_all")}">${["all", "today", "yesterday", "week", "month"].map((k) =>
         `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select>
       <select id="sort" class="grow" aria-label="${t("sort_by")}" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
         `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select>
+      <select id="pst" class="grow" aria-label="${t("pst_all")}" title="${t("pst_all")}">${["all", "new", "done"].map((k) =>
+        `<option value="${k}" ${S.pst === k ? "selected" : ""}>${t("pst_" + k)}</option>`).join("")}</select>
       <button class="icon-btn" id="viewTgl"></button>
       <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button>
     </div>
@@ -1197,6 +1219,7 @@ function drawFileList() {
     drawRows();
   };
   $("#when").onchange = (e) => { S.when = e.target.value; drawRows(); };
+  $("#pst").onchange = (e) => { S.pst = e.target.value; S.ticked = []; drawRows(); };
   $("#srcChips").onclick = (e) => { const b = e.target.closest("[data-src]"); if (b) { S.src = b.dataset.src; S.ticked = []; drawRows(); } };
   $("#selNone").onclick = () => { S.ticked = []; drawRows(); };
   $("#tickAll").onchange = (e) => { S.ticked = e.target.checked ? filtered().map((f) => f.id) : []; drawRows(); };
@@ -1250,7 +1273,7 @@ function filtered() {
   const range = { all: [0, Infinity], today: [day, Infinity], yesterday: [day - 86400, day], week: [startOf("week"), Infinity], month: [startOf("month"), Infinity] }[S.when];
   const src = SRC_TABS[S.src];
   const list = S.files.filter((f) => (!q || f.name.toLowerCase().includes(q)) && f.created >= range[0] && f.created < range[1]
-    && (!src || src.includes(f.source)));
+    && (!src || src.includes(f.source)) && (S.pst === "all" || (S.pst === "new" ? isNew(f) : f.printed > 0)));
   const cmp = {
     new: (a, b) => b.created - a.created, old: (a, b) => a.created - b.created, name: (a, b) => a.name.localeCompare(b.name, LANG),
     size: (a, b) => b.size - a.size, pages: (a, b) => b.pages - a.pages, source: (a, b) => a.source.localeCompare(b.source) || b.created - a.created,
@@ -1280,6 +1303,8 @@ function fileGroups(list) {
   close();
   return { byFirst, byKey };
 }
+const pstBadge = (f) => isNew(f) ? `<span class="badge warn pst">${t("st_new")}</span>`
+  : f.printed > 0 ? `<span class="badge ok pst" title="${fmtTime(f.printed)}">${t("st_printed")} ✓</span>` : "";
 function drawRows() {
   const rows = $("#rows");
   if (!rows) return;
@@ -1314,7 +1339,7 @@ function drawRows() {
           <button class="icon-btn danger fdel" data-act="del" title="${t("delete")}">${mi("delete")}</button></div>
         <div class="fcap" title="${esc(f.name)}">${esc(f.name)}</div>
         <div class="fmeta"><span><i class="sdot s-${f.source}"></i>${f.sender && f.source === "mobile" ? esc(f.sender) : srcLabel(f.source)}</span>
-          <span>${f.pages} ${t("pages")}</span></div></div>`;
+          <span>${f.pages} ${t("pages")}</span>${pstBadge(f)}</div></div>`;
       })();
     }).join("")}</div></td></tr>` : `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
     loadCardThumbs(rows);
@@ -1323,7 +1348,7 @@ function drawRows() {
     const n = S.ticked.indexOf(f.id);
     return head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
-      <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>
+      <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
         <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
@@ -1382,7 +1407,7 @@ async function drawQuickPrint() {
   const seg = (k, a, b, on) => `<div class="seg qp-seg" role="group">
     <button type="button" data-${k}="0" class="${on ? "" : "on"}" aria-pressed="${!on}">${a}</button>
     <button type="button" data-${k}="1" class="${on ? "on" : ""}" aria-pressed="${on}">${b}</button></div>`;
-  box.innerHTML = `<h3>${t("qp_title")}</h3>
+  box.innerHTML = `<h3 class="step-h">${stepH(3, "step_print")}</h3>
     <p class="dim small" id="qpWhat"></p>${multi}
     <label class="field"><span>${t("printer")}</span><select id="qpPrinter">${S.printers.map((p) =>
       `<option value="${esc(p.name)}" ${p.name === fm.printer ? "selected" : ""}>${esc(printerLabel(p.name))} · ${t("state_" + p.state)}</option>`).join("")}</select></label>
@@ -1867,7 +1892,7 @@ async function drawViewer() {
   const box = $("#viewer");
   if (!box) return;
   const f = fileById(S.current);
-  if (!f) { box.innerHTML = `<div class="card empty">${t("pick_file")}</div>`; qpUpdate(); return; }
+  if (!f) { box.innerHTML = `<div class="card empty"><h3 class="step-h">${stepH(2, "step_edit")}</h3>${t("pick_file")}</div>`; qpUpdate(); return; }
   if (S.vsel.fid !== f.id) S.vsel = { fid: f.id, pages: new Set() };
   let info;
   try { info = await api("file_info", f.id); } catch (e) { return fail(e); }
@@ -1877,6 +1902,7 @@ async function drawViewer() {
   const imgCount = tickedImgs.length || (f.kind === "image" ? 1 : 0);
   box.innerHTML = `
   <div class="card vhead">
+    <h3 class="step-h">${stepH(2, "step_edit")}</h3>
     <div class="row"><div class="grow" style="min-width:0"><b class="fname-big" title="${esc(f.name)}">${esc(f.name)}</b>
       <small class="dim">${f.pages} ${t("pages")} · ${fmtSize(f.size)} · ${srcLabel(f.source)} · ${fmtTime(f.created)}</small></div>
       <button class="btn sm" id="vPreview" title="${t("preview_file_d")}">${mi("view")} ${t("preview_file")}</button>
@@ -2112,6 +2138,10 @@ async function bigPreview(f, i) {
 // ================================================================ TAB 4: print
 const PAPERS = ["A4", "A3", "A5", "Letter", "Legal"];
 async function viewPrint() {
+  const sub = `<div class="subtabs">${["print", "log"].map((k) =>
+    `<button class="chip ${S.psub === k ? "on" : ""}" data-psub="${k}">${t("sub_" + k)}</button>`).join("")}</div>`;
+  const bindSub = () => $$("[data-psub]").forEach((b) => (b.onclick = () => { S.psub = b.dataset.psub; viewPrint().catch(fail); }));
+  if (S.psub === "log") { V.innerHTML = `${sub}<div id="sub"></div>`; bindSub(); return drawLog(); }
   await Promise.all([loadFiles(), loadPrinters()]);
   const cur = fileById(S.current);
   const multi = S.ticked.length > 1;
@@ -2124,7 +2154,7 @@ async function viewPrint() {
   const vselN = S.vsel.fid === S.current ? S.vsel.pages.size : 0;
   if (fm.range === "list" && !vselN) fm.range = "all";
   const opt = (v, label, sel) => `<option value="${v}" ${String(sel) === String(v) ? "selected" : ""}>${label}</option>`;
-  V.innerHTML = `<div class="print-grid">
+  V.innerHTML = `${sub}<div class="print-grid">
   <section class="card print-form" id="pform"><h3>${mi("print")} ${t("print_center")}</h3>
     <div class="summary"><span class="dim">${t("summary")}</span><b id="sumSheets">—</b><span id="sumFaces" class="dim"></span><span id="sumErr" class="badge err hidden"></span>
       <span class="sum-price"><span class="dim">${t("price")}</span> <b id="sumPrice">—</b></span></div>
@@ -2169,6 +2199,7 @@ async function viewPrint() {
     e.currentTarget.textContent = S.jobsHidden ? "▸" : "▾";
   };
   $("#pPreview").onclick = printPreview;
+  bindSub();
   resizable($("#pform"), { prop: "--w-pform", edge: "end", min: 300, max: 640, keep: () => $(".right-col") });
   bindPrintForm();
   refreshJobs();
@@ -2594,11 +2625,16 @@ async function pollLoop() {
         toast(t("opened_from_win", { name: esc(ev.file.name) }), "ok");
         go("files");
       }
+      else if (ev.kind === "printed") {   // a job finished: its files lose «جديد»
+        for (const f of S.files) if (ev.ids.includes(f.id)) f.printed = Date.now() / 1000;
+        drawNewCount();
+        if (S.tab === "files") drawRows();
+      }
       else if (ev.kind === "error") toast(`${esc(ev.name)}: ${t(ev.code)}`, "err");
     }
     if (refresh) {
       await loadFiles();
-      if (S.tab === "files" && S.sub === "list") drawFileList();
+      if (S.tab === "files") drawFileList();
     }
     if (S.tab === "print" && (S.jobs.some((j) => !["completed", "error", "cancelled"].includes(j.state)) || !S.jobs.length)) refreshJobs();
     // status bar and the Print tab's counter: every ~1 s while something prints, else every ~6 s
@@ -2629,7 +2665,7 @@ async function boot() {
   // side-bar search filters the Files list from any tab
   $("#gq").oninput = (e) => {
     S.q = e.target.value;
-    if (S.tab !== "files" || S.sub !== "list") { S.sub = "list"; go("files"); } else drawRows();
+    if (S.tab !== "files") go("files"); else drawRows();
   };
   go("files");   // the workspace (files, preview, quick print) is where the day starts
   loadPrinters().then(refreshStatus).catch(() => {}).then(() => { if (!S.settings.setup_done) firstRunWizard(); });

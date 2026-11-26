@@ -592,3 +592,12 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 .id-ph { width: 100%; }
 /* nothing open in the viewer: the list takes the free room */
 .files-layout:has(#viewer > .empty) { grid-template-columns: minmax(var(--w-flist, 300px), 1fr) 220px var(--w-qp, 240px); }
+/* 2.12 workflow: numbered steps, «جديد / طُبع» status, the Inbox counter */
+.step-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; }
+.step-n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+  font-size: 12.5px; background: var(--accent2); color: var(--accent); }
+.flist .fn { grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
+.flist .fn small { grid-column: 1 / -1; }
+.badge.pst { padding: 1px 7px; font-size: 11px; }
+.side .tabs button .tab-count.new { color: var(--warn); background: var(--warn-bg); background-image: none; }
+.side .tabs button.on .tab-count.new { background: #fff; color: var(--warn); }
