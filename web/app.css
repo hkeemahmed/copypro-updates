@@ -155,7 +155,9 @@ tr.grp-row td { padding: 6px 4px 2px; background: transparent !important; border
 .clean-cmp img { width: 100%; max-height: 56vh; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 8px; transition: opacity .2s; }
 .mi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; vertical-align: -2px; }
 .side .tabs .ti .mi { font-size: 18px; }
-.si { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; }
+/* 3D picture icons size with the glyph's font-size, so every existing .mi size rule still applies */
+img.mi3 { width: 1.35em; height: 1.35em; vertical-align: -.3em; flex: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .18)); }
+.side .tabs .ti img.mi3, .side #addBtn img.mi3 { width: 22px; height: 22px; vertical-align: -6px; }
 /* ---------- file cards (first-page picture) ---------- */
 table.cards-mode thead { display: none; }
 table.cards-mode td { padding: 0; border: 0; }

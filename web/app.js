@@ -406,14 +406,13 @@ const MI = { home: "E80F", folder: "E8B7", print: "E749", chart: "E9D2", upload:
   doc: "E8A5", page: "E7C3", check: "E73E", list: "EA37", grid: "F0E2", tiles: "ECA5", delete: "E74D", save: "E74E", idcard: "E779",
   copy: "E8C8", paste: "E77F", add: "E710", zoomin: "E8A3", zoomout: "E71F",
   view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D", history: "E81C" };
-const mi = (name) => `<span class="mi" aria-hidden="true">&#x${MI[name]};</span>`;
-// drawn SVG icons (Lucide shapes) for the side bar, where the font glyphs looked off
-const SI = {
-  files: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
-  ids: '<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.17 15a3 3 0 0 1 5.66 0M16 10h2M16 14h2"/>',
-  print: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
-  import: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 15h6M12 18v-6"/>' };
-const si = (name) => `<svg class="si" viewBox="0 0 24 24" aria-hidden="true">${SI[name]}</svg>`;
+// 3D icons: Microsoft Fluent Emoji 3D (MIT), stored in web/icons so they work offline.
+// Small controls (arrows, close, more, view toggles) keep the font glyph: a 3D picture there is noise.
+const MI3 = new Set(["home", "folder", "print", "chart", "upload", "phone", "settings", "doc", "page", "check", "delete", "save",
+  "idcard", "copy", "add", "zoomin", "zoomout", "view", "send", "chat", "calc", "brush", "mail", "pause", "play", "rename",
+  "rotate", "undo", "tools", "history", "inbox", "log", "import"]);
+const mi = (name) => MI3.has(name) ? `<img class="mi mi3" src="icons/${name}.png" alt="" aria-hidden="true">`
+  : `<span class="mi" aria-hidden="true">&#x${MI[name]};</span>`;
 // a dropdown under a button: items are {icon, label, fn, danger, off} or "-" for a divider line
 function popMenu(anchor, items) {
   $$(".pop").forEach((m) => m.remove());
@@ -453,11 +452,12 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${si(b.dataset.tab)}</span>${t("tab_" + b.dataset.tab)}`));
+  const TAB_IC = { files: "inbox", ids: "idcard", print: "log" };
+  $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
   $("#setBtn").innerHTML = `${mi("settings")} ${t("settings")}`;
-  $("#addBtn").innerHTML = `${si("import")} ${t("import")}`;
+  $("#addBtn").innerHTML = `${mi("import")} ${t("import")}`;
   $("#gq").placeholder = t("search");
   $("#dropText").textContent = t("drop_here");
   applyTheme(S.settings.theme || "light");
