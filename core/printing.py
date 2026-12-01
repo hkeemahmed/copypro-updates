@@ -585,6 +585,7 @@ class Job:
                 self.mgr.store.set_job_status(self.rid, self.state)
                 if self.state == "completed":
                     self.mgr.store.mark_printed(self.o.get("files") or [])   # an ID sheet's job carries [0]: no file to mark
+                    self.mgr.delete_later(self.o.get("files") or [])
 
     def start(self):
         self.thread = threading.Thread(target=self.run, daemon=True, name=f"job{self.id}")
@@ -606,9 +607,30 @@ def printer_label(name):
 
 
 class PrintManager:
+    AUTO_DELETE_SEC = 60   # «حذف المطبوع تلقائياً»: how long a printed file stays (time to reprint or save it)
+
     def __init__(self, store):
         self.store = store
         self.jobs = {}
+
+    def delete_later(self, ids):
+        ids = [i for i in ids if i]
+        if ids and self.store.settings().get("auto_delete_printed"):
+            t = threading.Timer(self.AUTO_DELETE_SEC, self._auto_delete, (ids,))
+            t.daemon = True
+            t.start()
+
+    def _auto_delete(self, ids):
+        if not self.store.settings().get("auto_delete_printed"):
+            return
+        live = {f for j in list(self.jobs.values()) if j.state not in ("completed", "error", "cancelled")
+                for f in j.o.get("files") or []}
+        busy = [i for i in ids if i in live]   # printing again right now: wait another round
+        gone = [i for i in ids if i not in live]
+        if gone and self.store.delete_files(gone):
+            self.store.emit("deleted", ids=gone)
+        if busy:
+            self.delete_later(busy)
 
     def submit(self, opts, entries=None, name=None, record=True):
         job, warn = self._make(opts, entries, name, record)

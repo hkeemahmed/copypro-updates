@@ -44,6 +44,8 @@ def expect_error(code, fn, *a, **kw):
 def test_all():
     tmp = Path(tempfile.mkdtemp())
     st = Store(tmp / "home")
+    assert st.settings()["auto_delete_printed"] is True   # on by default
+    st.update_settings({"auto_delete_printed": False})    # the checks below print the same files many times
     src = tmp / "in"
     src.mkdir()
 
@@ -366,6 +368,25 @@ def test_all():
     assert hist and hist[0]["created"] >= hist[-1]["created"] and st.jobs_between(0, 1) == []
     assert st.delete_all() == 6   # 4 imported + 1 opened + 1 from the phone + 1 from a customer, 1 removed by auto-clean
     assert not any(st.undo_dir.iterdir())
+
+    # «حذف المطبوع تلقائياً»: a printed file goes after AUTO_DELETE_SEC, a file printing again waits
+    st.update_settings({"auto_delete_printed": True})
+    mgr.AUTO_DELETE_SEC = 0.3
+    make_pdf(src / "gone.pdf", 1)
+    g = st.import_path(src / "gone.pdf")["file"]
+    assert wait(mgr, mgr.submit({"printer": printing.SIM, "files": [g["id"]]})["job"]["id"])["state"] == "completed"
+    for _ in range(100):
+        if not any(f["id"] == g["id"] for f in st.list_files()):
+            break
+        time.sleep(0.05)
+    assert not any(f["id"] == g["id"] for f in st.list_files()), "printed file was not auto-deleted"
+    assert any(e["kind"] == "deleted" and g["id"] in e["ids"] for e in st.poll(0)["events"])
+    st.update_settings({"auto_delete_printed": False})
+    make_pdf(src / "kept.pdf", 1)
+    k = st.import_path(src / "kept.pdf")["file"]
+    wait(mgr, mgr.submit({"printer": printing.SIM, "files": [k["id"]]})["job"]["id"])
+    time.sleep(0.8)
+    assert any(f["id"] == k["id"] for f in st.list_files()), "switched off but still deleted"
     print("all core checks passed")
 
 

@@ -83,6 +83,7 @@ const I18N = {
   id_step_add: ["أضف البطاقات", "Add the cards"], id_step_crop: ["قص وحسّن", "Crop and enhance"], id_step_sheet: ["ورقة الطباعة", "Print sheet"],
   pst_work: ["قائمة الشغل", "Work list"], pst_all: ["كل الملفات", "All files"],
   printed_today: ["انطبعت اليوم", "Printed today"], old_show: ["عرض {n} مطبوعة أقدم من يوم", "Show {n} printed over a day ago"], old_hide: ["إخفاء المطبوعة الأقدم", "Hide older printed"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
+  set_autodel: ["حذف المطبوع تلقائياً", "Delete printed files"], set_autodel_d: ["الملف ينحذف بعد دقيقة من انتهاء طباعته", "A file is deleted a minute after it finishes printing"],
   st_new: ["جديد", "New"], st_printed: ["طُبع", "Printed"], new_n: ["{n} ملف ما انطبع بعد", "{n} file(s) not printed yet"],
   drop_title: ["اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose"],
   supported: ["PDF، صور (JPG, PNG, TIFF, BMP, WEBP, GIF)، Word, Excel, PowerPoint, ODT, RTF, TXT, CSV", "PDF, images, Word, Excel, PowerPoint, ODT, RTF, TXT, CSV"],
@@ -361,7 +362,7 @@ const srcLabel = (s) => t("src_" + s);
 const printerLabel = (n) => (n === SIM ? t("sim_printer") : n);
 
 // ---------------------------------------------------------------- toasts & modals
-function toast(msg, kind = "", action = null, ms = 4500) {
+function toast(msg, kind = "", action = null, ms = 2500) {
   const el = document.createElement("div");
   el.className = `toast ${kind}`;
   el.innerHTML = `<span>${msg}</span>`;
@@ -370,8 +371,9 @@ function toast(msg, kind = "", action = null, ms = 4500) {
     b.textContent = action.label;
     b.onclick = () => { el.remove(); action.fn(); };
     el.appendChild(b);
-    ms = 9000;
+    ms = 5000;
   }
+  ms = Math.min(ms, action ? 5000 : kind === "err" ? 4000 : 2500);   // short and quiet: errors and offers stay a little longer
   $("#toasts").appendChild(el);
   setTimeout(() => el.remove(), ms);
 }
@@ -1054,6 +1056,7 @@ function settingsCard() {
     ${sw("tray", "set_tray", "set_tray_d")}
     ${sw("simulate", "set_sim", "set_sim_d")}
     ${sw("open_with", "set_openwith", "set_openwith_d")}
+    ${sw("auto_delete_printed", "set_autodel", "set_autodel_d")}
     <span>${t("data_folder")}</span><div class="row"><code class="folder grow" title="${esc(S.home)}">${esc(S.home)}</code><button class="btn sm" data-folder="home">${t("open")}</button></div>
     <span>${t("outputs_folder")}</span><div><button class="btn sm" data-folder="outputs">${t("open")}</button></div>
     <span>${t("office")}</span><span class="${S.office ? "" : "dim"}">${S.office ? t("office_ok", { w: S.office }) : t("office_none")}</span>
@@ -2666,6 +2669,10 @@ async function pollLoop() {
         S.current = ev.file.id;
         toast(t("opened_from_win", { name: esc(ev.file.name) }), "ok");
         go("files");
+      }
+      else if (ev.kind === "deleted") {   // printed a minute ago: removed by «حذف المطبوع تلقائياً»
+        await loadFiles();
+        if (S.tab === "files") { drawRows(); drawViewer(); }
       }
       else if (ev.kind === "printed") {   // a job finished: its files lose «جديد»
         for (const f of S.files) if (ev.ids.includes(f.id)) f.printed = Date.now() / 1000;

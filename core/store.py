@@ -35,6 +35,7 @@ DEFAULTS = {
     "engines": {},             # printer name -> engine, chosen after a good test page
     "chunk": 20,               # sheets per spooler job (resume-after-jam granularity)
     "cleanup_days": 0,         # auto-delete workspace files older than this many days (0 = off)
+    "auto_delete_printed": True,   # delete a file a minute after it printed (core/printing.PrintManager)
     "presets": [],             # ready print buttons: [{"name": str, "opts": {...print options}}]
     "open_with": True,         # «فتح بـ CopyPro» in the Windows right-click menu
     "update_repo": "hkeemahmed/copypro-updates",   # GitHub releases with new installers (core/update.py); "" = no checks
