@@ -111,6 +111,10 @@ class Store:
             self.db.execute("ALTER TABLE files ADD COLUMN printed REAL")
             self.db.execute("UPDATE files SET printed=0")
             self.db.commit()
+        # 2.16: which tab owns the file: NULL = «الوارد», "ids" = photos for «الهويات» (kept out of the Inbox)
+        if "area" not in {r[1] for r in self.db.execute("PRAGMA table_info(files)")}:
+            self.db.execute("ALTER TABLE files ADD COLUMN area TEXT")
+            self.db.commit()
         self.settings_path = self.home / "settings.json"
         self._settings = self._load_settings()
         self.events, self.seq = [], 0
@@ -405,6 +409,14 @@ class Store:
                                   (name, printer, sheets, faces, int(color), int(duplex), "queued", time.time()))
             self.db.commit()
             return cur.lastrowid
+
+    def set_area(self, ids, area):
+        if area not in (None, "ids"):
+            raise AppError("bad_value", "area")
+        with self.lock:
+            self.db.executemany("UPDATE files SET area=? WHERE id=?", [(area, int(i)) for i in ids])
+            self.db.commit()
+        return len(ids)
 
     def mark_printed(self, ids):
         ids = [int(i) for i in ids if i]

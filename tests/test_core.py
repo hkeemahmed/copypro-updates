@@ -59,6 +59,11 @@ def test_all():
     Image.new("RGB", (400, 300), "red").save(src / "b.jpg")
     img = st.import_path(src / "b.jpg")["file"]
     assert img["kind"] == "image"
+    assert img["area"] is None                           # new files go to «الوارد»
+    st.set_area([img["id"]], "ids")                      # an ID-card photo: kept out of the Inbox
+    assert st.get_file(img["id"])["area"] == "ids"
+    st.set_area([img["id"]], None)
+    expect_error("bad_value", st.set_area, [img["id"]], "x")
     (src / "x.exe").write_bytes(b"x")
     expect_error("unsupported_type", st.import_path, src / "x.exe")
     (src / "bad.pdf").write_bytes(b"not a pdf")
@@ -374,13 +379,15 @@ def test_all():
     mgr.AUTO_DELETE_SEC = 0.3
     make_pdf(src / "gone.pdf", 1)
     g = st.import_path(src / "gone.pdf")["file"]
-    assert wait(mgr, mgr.submit({"printer": printing.SIM, "files": [g["id"]]})["job"]["id"])["state"] == "completed"
+    gj = wait(mgr, mgr.submit({"printer": printing.SIM, "files": [g["id"]]})["job"]["id"])
+    assert gj["state"] == "completed"
     for _ in range(100):
         if not any(f["id"] == g["id"] for f in st.list_files()):
             break
         time.sleep(0.05)
     assert not any(f["id"] == g["id"] for f in st.list_files()), "printed file was not auto-deleted"
     assert any(e["kind"] == "deleted" and g["id"] in e["ids"] for e in st.poll(0)["events"])
+    expect_error("file_auto_deleted", mgr.action, gj["id"], "restart", 1)   # resume needs the file: a clear error
     st.update_settings({"auto_delete_printed": False})
     make_pdf(src / "kept.pdf", 1)
     k = st.import_path(src / "kept.pdf")["file"]

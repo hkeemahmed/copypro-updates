@@ -734,6 +734,8 @@ class PrintManager:
             k = int(sheet) - 1
             if not 0 <= k < job.total:
                 raise AppError("page_out_of_range")
+            if any(e and not Path(e[0]).exists() for e in job.entries):
+                raise AppError("file_auto_deleted")
             job._job_ctl(JOB_DELETE)
             job.paused = job.cancelled = False
             if job.pending:                    # its turn in the order has not come yet

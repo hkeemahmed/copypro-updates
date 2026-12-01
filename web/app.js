@@ -83,7 +83,8 @@ const I18N = {
   id_step_add: ["أضف البطاقات", "Add the cards"], id_step_crop: ["قص وحسّن", "Crop and enhance"], id_step_sheet: ["ورقة الطباعة", "Print sheet"],
   pst_work: ["قائمة الشغل", "Work list"], pst_all: ["كل الملفات", "All files"],
   printed_today: ["انطبعت اليوم", "Printed today"], old_show: ["عرض {n} مطبوعة أقدم من يوم", "Show {n} printed over a day ago"], old_hide: ["إخفاء المطبوعة الأقدم", "Hide older printed"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
-  set_autodel: ["حذف المطبوع تلقائياً", "Delete printed files"], set_autodel_d: ["الملف ينحذف بعد دقيقة من انتهاء طباعته", "A file is deleted a minute after it finishes printing"],
+  set_autodel: ["حذف المطبوع تلقائياً", "Delete printed files"], set_autodel_d: ["الملف ينحذف بعد دقيقة من انتهاء طباعته، فقسم «انطبعت اليوم» يبقى فاضي والاستئناف بعد الانحشار ما يشتغل بعد الدقيقة", "A file is deleted a minute after it finishes printing, so «Printed today» stays empty and resuming after a jam stops working after that minute"],
+  to_ids: ["نقل للهويات", "Move to ID cards"], to_ids_done: ["انتقلت لتبويب الهويات", "Moved to ID cards"],
   st_new: ["جديد", "New"], st_printed: ["طُبع", "Printed"], new_n: ["{n} ملف ما انطبع بعد", "{n} file(s) not printed yet"],
   drop_title: ["اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose"],
   supported: ["PDF، صور (JPG, PNG, TIFF, BMP, WEBP, GIF)، Word, Excel, PowerPoint, ODT, RTF, TXT, CSV", "PDF, images, Word, Excel, PowerPoint, ODT, RTF, TXT, CSV"],
@@ -295,7 +296,7 @@ const I18N = {
   pr_lamination: ["سعر التغليف", "Lamination price"], pr_spiral: ["سعر السبايرول", "Spiral price"], pr_currency: ["العملة", "Currency"],
   pr_saved: ["تم حفظ الأسعار", "Prices saved"], calc_from: ["محسوب من: {s}", "From: {s}"], calc_no_job: ["اختر ملفاً في مركز الطباعة ليُحسب تلقائياً", "Choose a file in the print center"],
   // errors
-  file_not_found: ["الملف غير موجود", "File not found"], invalid_pdf: ["ملف PDF تالف أو غير صالح", "Invalid or damaged PDF"],
+  file_not_found: ["الملف غير موجود", "File not found"], file_auto_deleted: ["الملف انحذف تلقائياً بعد الطباعة، فما يكدر يكمل. أطفئ «حذف المطبوع تلقائياً» بالإعدادات إذا تحتاج الاستئناف.", "The file was deleted automatically after printing, so this cannot resume. Turn off «Delete printed files» if you need resuming."], invalid_pdf: ["ملف PDF تالف أو غير صالح", "Invalid or damaged PDF"],
   encrypted_pdf: ["ملف PDF محمي بكلمة مرور", "PDF is password-protected"], invalid_image: ["الصورة غير صالحة", "Invalid image"],
   unsupported_type: ["نوع الملف غير مدعوم", "Unsupported file type"],
   office_not_available: ["لتحويل ملفات Word/Excel/PowerPoint يجب تثبيت Microsoft Office أو LibreOffice", "Install Microsoft Office or LibreOffice to convert Office files"],
@@ -326,7 +327,7 @@ const V = $("#view");
 
 // ---------------------------------------------------------------- state
 const S = {
-  tab: "files", psub: "print", pst: "work", showOld: false, settings: {}, files: [], ticked: [], current: null, anchor: null,
+  tab: "files", psub: "print", pst: "work", showOld: false, settings: {}, files: [], inbox: [], ticked: [], current: null, anchor: null,
   src: "all",
   fview: (() => { try { return localStorage.getItem("copypro.fview") || "cards"; } catch (_) { return "cards"; } })(),
   jobsHidden: (() => { try { return !!localStorage.getItem("jobsHidden"); } catch (_) { return false; } })(),
@@ -490,6 +491,7 @@ function go(tab) {
   $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   render();
 }
+function goPrint() { S.psub = "print"; go("print"); }
 async function render() {
   try {
     if (S.tab === "files") { await loadFiles(); viewFiles(); }
@@ -499,9 +501,10 @@ async function render() {
 }
 async function loadFiles() {
   S.files = await api("files");
-  const ids = new Set(S.files.map((f) => f.id));
+  S.inbox = S.files.filter((f) => f.area !== "ids");
+  const ids = new Set(S.inbox.map((f) => f.id));
   S.ticked = S.ticked.filter((i) => ids.has(i));
-  if (!ids.has(S.current)) S.current = S.files[0]?.id ?? null;
+  if (!ids.has(S.current)) S.current = S.inbox[0]?.id ?? null;
   drawNewCount();
 }
 // printed: null = not printed yet, 0 = from before 2.12 (unknown, shown as neither), else when
@@ -511,7 +514,7 @@ function drawNewCount() {
   const tab = $('#tabs button[data-tab="files"]');
   if (!tab) return;
   tab.querySelector(".tab-count")?.remove();
-  const n = S.files.filter(isNew).length;
+  const n = S.inbox.filter(isNew).length;
   if (!n) return;
   const c = document.createElement("span");
   c.className = "tab-count new";
@@ -551,7 +554,7 @@ const idOpt = (v, label, sel) => `<option value="${v}" ${sel === v ? "selected" 
 async function viewIds() {
   await loadFiles();
   const I = S.ids;
-  const imgs = S.files.filter((f) => f.kind === "image").slice(0, 40);
+  const imgs = S.files.filter((f) => f.area === "ids" && f.kind === "image").slice(0, 40);
   const has = I.cards.length > 0;
   V.innerHTML = `
   <section class="card ids-top">
@@ -622,7 +625,7 @@ async function viewIds() {
     S.idsPrev = { ...S.idsPrev, duplex: S.idsPrev.duplex ?? prev.duplex };
     // backs on their own sheet only line up when the sheet is printed on both sides, flipped on the long edge
     S.form = { ...prev, what: "current", paper: "A4", scale: "actual", color: !I.gray, duplex: I.split ? "long" : "none", range: "all", range_text: "" };
-    go("print");
+    goPrint();
   });
   $$(".id-ph").forEach((b) => (b.onclick = () => { idQ = idQ.then(() => idBusy(b, () => idAdd(+b.dataset.fid))); }));
   // same delete as the Files tab (store.delete_files); cards already cut from the photo keep working
@@ -1032,7 +1035,7 @@ async function openDrop() {
         await loadFiles();
         S.current = f.id;
         toast(t("drop_poster_ok"), "ok");
-        go("print");
+        goPrint();
       } catch (e) { fail(e); }
     });
   };
@@ -1239,13 +1242,13 @@ function drawFileList() {
     try { const n = await api("delete_files", S.ticked); S.ticked = []; toast(t("del_done", { n }), "ok"); await loadFiles(); drawRows(); } catch (e) { fail(e); }
   };
   const delAll = async () => {
-    if (!S.files.length || !(await confirmBox(t("del_all_q", { n: S.files.length }), t("delete")))) return;
-    try { const n = await api("delete_all"); S.ticked = []; toast(t("del_done", { n }), "ok"); await loadFiles(); drawRows(); } catch (e) { fail(e); }
+    if (!S.inbox.length || !(await confirmBox(t("del_all_q", { n: S.inbox.length }), t("delete")))) return;
+    try { const n = await api("delete_files", S.inbox.map((f) => f.id)); S.ticked = []; toast(t("del_done", { n }), "ok"); await loadFiles(); drawRows(); } catch (e) { fail(e); }
   };
   $("#flMore").onclick = (e) => popMenu(e.currentTarget, [
     { icon: "upload", label: t("import"), fn: importDialog },
     "-",
-    { icon: "delete", label: t("del_all"), danger: true, off: !S.files.length, fn: delAll }]);
+    { icon: "delete", label: t("del_all"), danger: true, off: !S.inbox.length, fn: delAll }]);
   $("#rows").addEventListener("click", onRowClick);
   $("#rows").addEventListener("click", (e) => {
     const b = e.target.closest("[data-grp]");
@@ -1267,7 +1270,7 @@ function drawSrcChips() {
   if (!box) return;
   if (!SRC_TABS[S.src] && S.src !== "all") S.src = "all";
   box.innerHTML = Object.entries(SRC_TABS).map(([k, srcs]) => {
-    const n = srcs ? S.files.filter((f) => srcs.includes(f.source)).length : S.files.length;
+    const n = srcs ? S.inbox.filter((f) => srcs.includes(f.source)).length : S.inbox.length;
     return `<button class="chip ${S.src === k ? "on" : ""}" data-src="${k}">${t("srct_" + k)} <small class="dim">${fmtNum(n)}</small></button>`;
   }).join("");
 }
@@ -1282,7 +1285,7 @@ function filtered() {
   const day = startOf("today");
   const range = { all: [0, Infinity], today: [day, Infinity], yesterday: [day - 86400, day], week: [startOf("week"), Infinity], month: [startOf("month"), Infinity] }[S.when];
   const src = SRC_TABS[S.src];
-  const list = S.files.filter((f) => (!q || f.name.toLowerCase().includes(q)) && f.created >= range[0] && f.created < range[1]
+  const list = S.inbox.filter((f) => (!q || f.name.toLowerCase().includes(q)) && f.created >= range[0] && f.created < range[1]
     && (!src || src.includes(f.source)) && (S.pst === "all" || (S.pst === "work" ? S.showOld || !isOld(f) : S.pst === "new" ? isNew(f) : f.printed > 0)));
   const cmp = {
     new: (a, b) => b.created - a.created, old: (a, b) => a.created - b.created, name: (a, b) => a.name.localeCompare(b.name, LANG),
@@ -1361,7 +1364,7 @@ function drawRows() {
         <div class="fmeta"><span><i class="sdot s-${f.source}"></i>${f.sender && f.source === "mobile" ? esc(f.sender) : srcLabel(f.source)}</span>
           <span>${f.pages} ${t("pages")}</span>${pstBadge(f)}</div></div>`;
       })();
-    }).join("")}</div></td></tr>` : `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
+    }).join("")}</div></td></tr>` : `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
     loadCardThumbs(rows);
     $("#tickAllCards")?.addEventListener("change", (e) => { S.ticked = e.target.checked ? list.map((f) => f.id) : []; drawRows(); });
   } else rows.innerHTML = list.map((f, i) => {
@@ -1372,8 +1375,8 @@ function drawRows() {
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
         <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
-  }).join("") || `<tr><td colspan="4" class="empty">${S.files.length ? t("no_match") : t("no_files")}</td></tr>`;
-  const old = S.pst === "work" ? S.files.filter(isOld).length : 0;
+  }).join("") || `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
+  const old = S.pst === "work" ? S.inbox.filter(isOld).length : 0;
   if (old) rows.insertAdjacentHTML("beforeend", `<tr class="sep-row"><td colspan="4"><button type="button" class="btn sm ghost" id="oldTgl">${S.showOld ? t("old_hide") : t("old_show", { n: fmtNum(old) })}</button></td></tr>`);
   $("#oldTgl")?.addEventListener("click", () => { S.showOld = !S.showOld; drawRows(); });
   const pages = list.reduce((a, f) => a + f.pages, 0), size = list.reduce((a, f) => a + f.size, 0);
@@ -1781,7 +1784,7 @@ async function printSelected() {
   const first = fileById(rows[0].fid).name;
   try {
     const r = await api("print_batch", items(), rows.length > 1 ? `${first} +${rows.length - 1}` : first);
-    toast(t("batch_sent", { n: rows.length }), "ok", { label: t("show_jobs"), fn: () => go("print") });
+    toast(t("batch_sent", { n: rows.length }), "ok", { label: t("show_jobs"), fn: () => goPrint() });
     for (const w of r.warnings) toast(t(w));
   } catch (e) { fail(e); }
 }
@@ -1868,6 +1871,10 @@ function logState(x) {
 // ---------------------------------------------------------------- importing
 async function afterImport(results, retry) {
   let ok = 0;
+  if (S.tab === "ids") {   // photos added on the IDs tab (button or drag) stay there, out of the Inbox
+    const mine = results.map((r) => r.status === "ok" ? r.file : null).filter((f) => f && f.kind === "image");
+    if (mine.length) try { await api("set_area", mine.map((f) => f.id), "ids"); } catch (e) { fail(e); }
+  }
   for (const r of results) {
     if (r.status === "ok") { ok++; S.current = r.file.id; }
     else if (r.status === "dup") toast(t("dup_from", { name: esc(r.name), old: esc(r.dup_of.name) }), "", { label: t("import_again"), fn: () => retry(r) });
@@ -1959,6 +1966,9 @@ async function drawViewer() {
   $("#vMore").onclick = (e) => popMenu(e.currentTarget, [
     { icon: "save", label: t("save_as"), fn: () => saveFiles([f.id]) },
     { icon: "rename", label: t("rename"), fn: () => renameFile(f.id) },
+    ...(f.kind === "image" ? [{ icon: "idcard", label: t("to_ids"), fn: async () => {   // a card photo that came into the Inbox
+      try { await api("set_area", [f.id], "ids"); toast(t("to_ids_done"), "ok"); await loadFiles(); drawRows(); drawViewer(); } catch (err) { fail(err); }
+    } }] : []),
     "-",
     { icon: "delete", label: t("delete"), danger: true, fn: () => deleteFile(f.id) }]);
   $("#ddSel").onclick = (e) => popMenu(e.currentTarget, [
@@ -2653,6 +2663,12 @@ async function pollLoop() {
     for (const ev of r.events) {
       if (ev.kind === "imported" && ev.source === "mobile") {   // from a phone: sound, name, open it in the viewer
         ding();
+        if (S.tab === "ids" && ev.file.kind === "image") {   // shooting cards with the phone: straight into «الهويات»
+          try { await api("set_area", [ev.file.id], "ids"); } catch (e) { fail(e); }
+          toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok");
+          await viewIds();
+          continue;
+        }
         const show = () => { S.current = ev.file.id; S.tab === "files" ? (drawRows(), drawViewer()) : go("files"); };
         await loadFiles();
         // open it straight away only where nothing is being set up; on the print tab just offer it

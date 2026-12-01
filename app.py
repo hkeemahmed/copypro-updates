@@ -28,7 +28,7 @@ from core import mobile, pdftools, printing
 from core.errors import AppError
 from core.store import SUPPORTED, Store, unique_path
 
-VERSION = "2.15.0"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
+VERSION = "2.16.0"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 HOME = single.HOME
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -314,6 +314,10 @@ class Api:
     @api_call
     def rename(self, fid, name):
         return self._store.rename_file(int(fid), name)
+
+    @api_call
+    def set_area(self, ids, area=None):
+        return self._store.set_area([int(i) for i in ids], area)
 
     @api_call
     def delete_files(self, ids):
