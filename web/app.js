@@ -601,7 +601,9 @@ async function viewIds() {
     I.pages.push([]);
     idEdited();
   };
-  $("#idImport").onclick = importDialog;
+  $("#idImport").onclick = async () => {   // its own import: pictures only, no «مكرر» questions
+    try { await afterImport(await api("id_import_dialog"), () => {}); } catch (e) { fail(e); }
+  };
   $("#idSizes").onclick = idSizesEditor;
   $("#idClear").onclick = () => { Object.assign(I, { cards: [], pages: null, moved: false }); viewIds(); };
   $("#idReset").onclick = () => { I.pages = null; I.moved = false; $("#idReset").disabled = true; idDrawPages().catch(fail); };
@@ -1901,7 +1903,7 @@ async function importDropped(fileList) {
   const byName = {};
   for (const f of fileList) {
     byName[f.name] = f;
-    try { results.push(await api("import_data", f.name, await readB64(f), false)); } catch (e) { fail(e); }
+    try { results.push(await api("import_data", f.name, await readB64(f), S.tab === "ids")); } catch (e) { fail(e); }   // IDs tab: no duplicate check
   }
   await afterImport(results, async (r) => {
     try { await afterImport([await api("import_data", r.name, await readB64(byName[r.name]), true)], () => {}); } catch (e) { fail(e); }

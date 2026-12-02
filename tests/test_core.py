@@ -275,6 +275,16 @@ def test_all():
     assert api.save_as(two[:1])["data"] == str(out_dir) and api.save_as(two)["ok"]
     assert len(list(out_dir.iterdir())) == 3            # the second copy of the first file got a new name
 
+    # IDs tab's own import: pictures go to «الهويات», and the same photo again is not a «مكرر»
+    class PickWin:
+        def create_file_dialog(self, kind, **kw):
+            return (str(src / "b.jpg"),)
+    api._window = PickWin()
+    for _ in range(2):
+        r = api.id_import_dialog()["data"][0]
+        assert r["status"] == "ok" and st.get_file(r["file"]["id"])["area"] == "ids", r
+    api._window = FakeWin()
+
     st.update_settings({"mobile": True, "mobile_pin": "123456"})
     srv.start(0)
     base = f"http://127.0.0.1:{srv.httpd.server_address[1]}"
@@ -371,7 +381,7 @@ def test_all():
     assert st.stats()["jobs_today"] >= 1
     hist = st.jobs_between(0, 1e12)              # «السجل» tab
     assert hist and hist[0]["created"] >= hist[-1]["created"] and st.jobs_between(0, 1) == []
-    assert st.delete_all() == 6   # 4 imported + 1 opened + 1 from the phone + 1 from a customer, 1 removed by auto-clean
+    assert st.delete_all() == 8   # 4 imported + 1 opened + 1 from the phone + 1 from a customer + 2 from the IDs import, 1 removed by auto-clean
     assert not any(st.undo_dir.iterdir())
 
     # «حذف المطبوع تلقائياً»: a printed file goes after AUTO_DELETE_SEC, a file printing again waits

@@ -28,7 +28,7 @@ from core import mobile, pdftools, printing
 from core.errors import AppError
 from core.store import SUPPORTED, Store, unique_path
 
-VERSION = "2.16.0"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
+VERSION = "2.17.0"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 HOME = single.HOME
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -298,6 +298,16 @@ class Api:
                  "*.xls;*.xlsx;*.ods;*.csv;*.ppt;*.pptx;*.pps;*.ppsx;*.odp)", "All files (*.*)")
         paths = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=types)
         return self._import_many(paths or [])
+
+    @api_call
+    def id_import_dialog(self):
+        """«استيراد صور» on the IDs tab: pictures only, no duplicate check (the same card is often shot again),
+        and the photos stay on the IDs tab instead of the Inbox."""
+        types = ("Images (*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff;*.webp;*.heic;*.heif)", "All files (*.*)")
+        paths = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=types)
+        out = self._import_many(paths or [], force=True)
+        self._store.set_area([r["file"]["id"] for r in out if r.get("status") == "ok" and r["file"]["kind"] == "image"], "ids")
+        return out
 
     @api_call
     def import_path(self, path, source="manual"):
