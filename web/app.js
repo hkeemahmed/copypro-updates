@@ -1478,7 +1478,11 @@ async function drawQuickPrint() {
     S.qpManual = digits ? +digits : null;
     $("#qpReset").classList.toggle("hidden", S.qpManual == null || S.qpManual === S.qpCalc);
   };
-  $("#qpPrice").onblur = () => { $("#qpPrice").value = fmtNum(S.qpManual ?? S.qpCalc ?? 0); };
+  $("#qpPrice").onblur = () => {   // a typed price is rounded to the nearest 250, like the computed one
+    if (S.qpManual) S.qpManual = Math.max(250, Math.round(S.qpManual / 250) * 250);   // 100 → 250, not free
+    $("#qpReset").classList.toggle("hidden", S.qpManual == null || S.qpManual === S.qpCalc);
+    $("#qpPrice").value = fmtNum(S.qpManual ?? S.qpCalc ?? 0);
+  };
   $("#qpReset").onclick = () => { S.qpManual = null; $("#qpPrice").value = fmtNum(S.qpCalc ?? 0); $("#qpReset").classList.add("hidden"); };
   $$("[data-qa]", box).forEach((b) => (b.onclick = () => {
     const a = b.dataset.qa;
