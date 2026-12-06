@@ -153,6 +153,25 @@ tr.grp-row td { padding: 6px 4px 2px; background: transparent !important; border
 .clean-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
 .clean-cmp figure { margin: 0; text-align: center; color: var(--dim); font-size: 13px; }
 .clean-cmp img { width: 100%; max-height: 56vh; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 8px; transition: opacity .2s; }
+.modal.clean-dlg { width: min(1180px, 96vw); }
+.clean-body { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 16px; margin-top: 6px; }
+.clean-side { border-inline-start: 1px solid var(--line); padding-inline-start: 14px; display: flex; flex-direction: column; gap: 7px; }
+.clean-side h4 { margin: 8px 0 0; font-size: 14px; }
+.clean-side .hint { margin: 0; font-size: 12px; }
+.clean-nav { gap: 8px; }
+.cl-wrap { position: relative; display: inline-block; max-width: 100%; vertical-align: top; }   /* hugs the picture: dots in % of it */
+.cl-wrap img { display: block; max-height: 52vh; width: auto; max-width: 100%; margin: 0 auto; border-radius: 0; }
+.cl-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.cl-wrap polygon { fill: rgba(59,130,246,.10); stroke: var(--accent); stroke-width: 2; }
+.cl-dot { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: grab; touch-action: none; }
+.cl-dot:active { cursor: grabbing; }
+.cl-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; margin-top: 6px; }
+.cl-th { position: relative; flex: none; width: 58px; height: 78px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; overflow: hidden; }
+.cl-th img { width: 100%; height: 100%; object-fit: contain; }
+.cl-th b { position: absolute; top: 2px; inset-inline-end: 4px; font-size: 11px; font-weight: 500; color: #555; background: rgba(255,255,255,.85); border-radius: 4px; padding: 0 3px; }
+.cl-th.cur { outline: 3px solid var(--accent); outline-offset: -1px; }
+.cl-th.done::after { content: "✓"; position: absolute; bottom: 2px; inset-inline-start: 4px; color: #fff; background: #16a34a; border-radius: 50%; width: 17px; height: 17px; font-size: 12px; line-height: 17px; text-align: center; }
+@media (max-width: 900px) { .clean-body { grid-template-columns: 1fr; } .clean-side { border: 0; padding: 0; } }
 .mi { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; vertical-align: -2px; }
 .side .tabs .ti .mi { font-size: 18px; }
 /* 3D picture icons size with the glyph's font-size, so every existing .mi size rule still applies */

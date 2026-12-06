@@ -133,11 +133,10 @@ def page_png(path, index, width, fmt="png"):
         return pix.tobytes("jpeg", jpg_quality=82) if fmt == "jpeg" else pix.tobytes("png")
 
 
-CLEAN_MODES = ("whiten", "shadow", "invert")
 CLEAN_DPI = 200
 
 
-def _clean_image(img, mode):
+def _clean_image(img, mode, lo=60, hi=215):
     """Fix a dark page photo/scan. whiten: paper white, text black (grey/yellow paper, dark scans);
     shadow: only even out the light (hand/phone shadow); invert: white text on black -> black on white."""
     img = img.convert("RGB")
@@ -152,8 +151,8 @@ def _clean_image(img, mode):
     chans = [ImageMath.lambda_eval(lambda a: a["convert"](a["min"](a["c"] * 255 / (a["b"] + 1), 255), "L"), c=ch, b=paper(ch))
              for ch in img.split()]
     out = Image.merge("RGB", chans)
-    if mode == "whiten":   # stronger: light grey -> white, faint text -> darker
-        out = out.point(lambda v: 0 if v < 60 else 255 if v > 215 else (v - 60) * 255 // 155)
+    if mode == "whiten":   # stronger: light grey -> white, faint text -> darker (lo/hi: the «القوة» slider)
+        out = out.point(lambda v: 0 if v < lo else 255 if v > hi else (v - lo) * 255 // (hi - lo))
     return out
 
 
@@ -162,25 +161,34 @@ def _page_image(page, dpi):
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
 
-def clean_preview(path, index, mode, width=700):
-    """(before, after) JPEG bytes of one page, for the before/after view."""
-    if mode not in CLEAN_MODES:
-        raise AppError("bad_choice", mode)
+def _page_opts(opts, i):
+    """The options for page i: its own dragged corners first, then the corners shared by all pages."""
+    o = dict(opts or {})
+    o["quad"] = (o.get("quads") or {}).get(str(i)) or o.get("quad")
+    return o
+
+
+def clean_preview(path, index, mode, width=700, opts=None):
+    """(before, after, info) of one page for the before/after view: JPEG bytes and docclean.process's info."""
+    from . import docclean   # OpenCV: loaded on first use, not at start
     with _CACHE_LOCK:
         doc = _viewed_doc(path)
         if not 0 <= index < doc.page_count:
             raise AppError("page_out_of_range")
         page = doc[index]
         before = _page_image(page, max(30, int(width / page.rect.width * 72)))
-    after = _clean_image(before, mode)
+    after, info = docclean.process(before, mode, _page_opts(opts, index), before.width / (page.rect.width / MM))
     jpg = lambda im: (lambda b: (im.save(b, "JPEG", quality=85), b.getvalue())[1])(io.BytesIO())
-    return jpg(before), jpg(after)
+    return jpg(before), jpg(after), info
 
 
-def clean_pages(path, out, pages, mode):
-    """Copy of the file with the chosen pages cleaned (as images, same page size); the other pages untouched."""
-    if mode not in CLEAN_MODES:
+def clean_pages(path, out, pages, mode, opts=None):
+    """Copy of the file with the chosen pages cleaned (as images); the other pages untouched. A page cut out or
+    straightened keeps its width and takes the new shape's height; «A4» puts every cleaned page on A4."""
+    from . import docclean
+    if mode not in docclean.MODES:
         raise AppError("bad_choice", mode)
+    fit = bool(docclean.options(opts)["fit"])
     src = as_pdf(path)
     sel = set(pages) if pages else set(range(src.page_count))
     if any(not 0 <= p < src.page_count for p in sel):
@@ -190,10 +198,17 @@ def clean_pages(path, out, pages, mode):
         if i not in sel:
             dst.insert_pdf(src, from_page=i, to_page=i)
             continue
+        img, info = docclean.process(_page_image(page, CLEAN_DPI), mode, _page_opts(opts, i), CLEAN_DPI / 25.4)
         buf = io.BytesIO()
-        _clean_image(_page_image(page, CLEAN_DPI), mode).save(buf, "JPEG", quality=88)
-        new = dst.new_page(width=page.rect.width, height=page.rect.height)
-        new.insert_image(new.rect, stream=buf.getvalue())
+        img.save(buf, "JPEG", quality=88)
+        w, h = page.rect.width, page.rect.height
+        if fit:
+            w, h = A4 if img.height >= img.width else A4[::-1]
+        elif info["changed"]:
+            h = w * img.height / img.width
+        new = dst.new_page(width=w, height=h)
+        # on A4: a 5 mm margin (printers cannot reach the edge), the picture centred at its own shape
+        new.insert_image(new.rect + (5 * MM, 5 * MM, -5 * MM, -5 * MM) if fit else new.rect, stream=buf.getvalue())
     dst.save(out, garbage=3, deflate=True)
     return {"pages": len(sel)}
 

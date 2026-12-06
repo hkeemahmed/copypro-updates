@@ -41,6 +41,76 @@ def expect_error(code, fn, *a, **kw):
     raise AssertionError(f"expected {code}")
 
 
+def test_docclean(src):
+    """«تنظيف» options: the paper found in a table photo, a tilted scan levelled, «ذكي», holes, specks, A4."""
+    import numpy as np
+    import cv2
+    from PIL import ImageDraw
+    from core import docclean
+    ppm = 200 / 25.4
+
+    def text_page(w=1000, h=1414, bg=235):
+        im = Image.new("RGB", (w, h), (bg, bg, bg - 10))
+        d = ImageDraw.Draw(im)
+        for y in range(150, h - 150, 45):
+            d.rectangle([90, y, w - 90, y + 12], fill=(30, 30, 30))
+        return im
+
+    # a page photographed slanted on a dark wooden table: found, cut out, upright
+    page = np.asarray(text_page())
+    photo = np.full((1600, 1600, 3), (70, 45, 30), np.uint8)
+    dst = np.float32([[330, 140], [1310, 210], [1260, 1500], [260, 1430]])
+    m = cv2.getPerspectiveTransform(np.float32([[0, 0], [1000, 0], [1000, 1414], [0, 1414]]), dst)
+    cv2.warpPerspective(page, m, (1600, 1600), photo, borderMode=cv2.BORDER_TRANSPARENT)
+    q = docclean.find_paper(Image.fromarray(photo))
+    assert q is not None and np.abs(np.float32(q) * 1600 - dst).max() < 25, q
+    out, info = docclean.process(Image.fromarray(photo), "auto", {"crop": "auto"}, ppm)
+    assert info["changed"] and info["mode"] == "whiten" and .6 < out.width / out.height < .8, (info, out.size)
+    assert np.asarray(out.convert("L"))[30:-30, 30:-30].mean() > 150          # no table left inside
+    # a flat scan (white page with a drawn box) is never cut down to the box
+    scan = text_page(bg=250)
+    ImageDraw.Draw(scan).rectangle([200, 300, 800, 900], outline=(0, 0, 0), width=6)
+    assert docclean.find_paper(scan) is None
+
+    # a scan tilted 3°: levelled
+    tilted = docclean._rotate(np.asarray(text_page(bg=250)), -3)
+    assert abs(docclean.skew_angle(tilted) - 3) <= .3, docclean.skew_angle(tilted)
+    assert docclean.process(Image.fromarray(tilted), "whiten", {"deskew": True}, ppm)[1]["changed"]
+
+    # «ذكي»: white text on black -> invert; a colour photo -> shadow (keeps its colours)
+    black = Image.new("RGB", (400, 560), (15, 15, 15)); ImageDraw.Draw(black).rectangle([60, 100, 340, 120], fill=(240,) * 3)
+    assert docclean.process(black, "auto")[1]["mode"] == "invert"
+    colour = Image.new("RGB", (400, 560), (200, 60, 40))
+    assert docclean.process(colour, "auto")[1]["mode"] == "shadow"
+
+    # punch holes and specks go, the text and an Arabic-sized dot stay; no colour when asked
+    im = text_page(bg=250)
+    d = ImageDraw.Draw(im)
+    d.ellipse([20, 600, 20 + 6 * ppm, 600 + 6 * ppm], fill=(60, 60, 60))          # a 6 mm hole at the side
+    d.point([(500, 128), (520, 131)], fill=(0, 0, 0))                              # single-pixel specks
+    d.ellipse([500, 1320, 506, 1326], fill=(0, 0, 0))                              # a ~0.8 mm letter dot
+    out = np.asarray(docclean.process(im, "whiten", {"holes": True, "despeckle": True, "keep_color": False}, ppm)[0])
+    assert out[600 + 3 * round(ppm), 20 + 3 * round(ppm)].min() > 240, "hole painted white"
+    assert out[128, 500].min() > 200 and out[1323, 503].max() < 100, "speck gone, letter dot kept"
+    assert out[156, 500].max() < 100, "text kept"
+    assert (out[..., 0] == out[..., 1]).all(), "black and white"
+    for bad in ({"crop": "x"}, {"strength": 9}, {"quad": [[0, 0], [1, 0]]}):
+        expect_error("bad_choice" if "crop" in bad else "bad_value", docclean.process, im, "whiten", bad)
+
+    # on file: the photo's page cut out keeps its width; «A4» puts it on A4; per-page corners win
+    Image.fromarray(photo).save(src / "table.jpg")
+    out = src / "table-clean.pdf"
+    pdftools.clean_pages(src / "table.jpg", out, [], "auto", {"crop": "auto"})
+    r = pymupdf.open(out)[0].rect
+    assert .6 < r.width / r.height < .8, r
+    pdftools.clean_pages(src / "table.jpg", out, [], "auto", {"crop": "auto", "fit": True})
+    r = pymupdf.open(out)[0].rect
+    assert (round(r.width), round(r.height)) == (595, 842), r
+    pdftools.clean_pages(src / "table.jpg", out, [], "whiten", {"crop": "auto", "quads": {"0": [[0, 0], [.5, 0], [.5, 1], [0, 1]]}})
+    r = pymupdf.open(out)[0].rect
+    assert abs(r.height / r.width - 2) < .05, r
+
+
 def test_all():
     tmp = Path(tempfile.mkdtemp())
     st = Store(tmp / "home")
@@ -224,9 +294,12 @@ def test_all():
     dark = Image.new("RGB", (600, 850), (120, 112, 90)); ImageDraw.Draw(dark).rectangle([80, 200, 500, 215], fill=(20, 20, 20))
     dark.save(src / "dark.jpg")
     dk = st.import_path(src / "dark.jpg")["file"]
-    for mode in pdftools.CLEAN_MODES:
-        b, a2 = pdftools.clean_preview(dk["path"], 0, mode, 300)
-        assert b[:2] == a2[:2] == b"\xff\xd8"
+    from core import docclean
+    for mode in docclean.MODES:
+        b, a2, info = pdftools.clean_preview(dk["path"], 0, mode, 300)
+        assert b[:2] == a2[:2] == b"\xff\xd8" and info["quad"] is None and not info["changed"], info
+    assert pdftools.clean_preview(dk["path"], 0, "auto", 300)[2]["mode"] == "whiten"
+    test_docclean(src)
     cf = st.clean_pages(dk["id"], [], "whiten")
     assert cf["kind"] == "pdf" and cf["pages"] == 1 and st.undo_count(dk["id"]) == 1
     px = pymupdf.open(cf["path"])[0].get_pixmap(dpi=40, colorspace=pymupdf.csGRAY)

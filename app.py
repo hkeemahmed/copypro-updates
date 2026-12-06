@@ -28,7 +28,7 @@ from core import mobile, pdftools, printing
 from core.errors import AppError
 from core.store import SUPPORTED, Store, unique_path
 
-VERSION = "2.17.1"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
+VERSION = "2.18.0"   # the same number as AppVersion in installer/CopyPro.iss (build.ps1 refuses a mismatch)
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 HOME = single.HOME
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -358,15 +358,15 @@ class Api:
         return "data:image/jpeg;base64," + base64.b64encode(jpg).decode()
 
     @api_call
-    def clean_preview(self, fid, index, mode):
+    def clean_preview(self, fid, index, mode, opts=None):
         f = self._store.get_file(int(fid))
-        before, after = pdftools.clean_preview(f["path"], int(index), mode)
+        before, after, info = pdftools.clean_preview(f["path"], int(index), mode, 700, opts)
         url = lambda b: "data:image/jpeg;base64," + base64.b64encode(b).decode()
-        return {"before": url(before), "after": url(after)}
+        return {"before": url(before), "after": url(after), **info}
 
     @api_call
-    def clean_pages(self, fid, pages, mode):
-        f = self._store.clean_pages(int(fid), pages or [], mode)
+    def clean_pages(self, fid, pages, mode, opts=None):
+        f = self._store.clean_pages(int(fid), pages or [], mode, opts)
         return {**f, "undo": self._store.undo_count(f["id"])}
 
     @api_call

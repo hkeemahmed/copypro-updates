@@ -201,6 +201,20 @@ const I18N = {
   clean_invert_d: ["الصفحات السوداء بكتابة بيضاء تصير بيضاء بكتابة سوداء: توفير كبير بالحبر.", "White-on-black pages become black-on-white: saves a lot of ink."],
   clean_sel: ["الصفحات المحددة ({n})", "Selected pages ({n})"], clean_all: ["كل الصفحات ({n})", "All pages ({n})"],
   clean_apply: ["تطبيق", "Apply"], clean_done: ["تم التنظيف — تقدر ترجع بزر «تراجع»", "Cleaned — Undo brings it back"],
+  clean_auto: ["ذكي (تلقائي)", "Smart (auto)"],
+  clean_auto_d: ["الذكاء الاصطناعي يختار لكل صفحة: الصفحة السوداء تنعكس، الملوّنة يروح ظلها وتبقى ألوانها، والباقي يتبيّض.", "AI picks per page: dark pages are inverted, colour pages lose their shadow and keep colours, the rest is whitened."],
+  clean_used: ["اختار: {m}", "Picked: {m}"],
+  clean_this: ["هذه الصفحة", "This page"], clean_next: ["تطبيق وانتقل للتالية", "Apply and next"],
+  clean_page: ["صفحة {i} من {n}", "Page {i} of {n}"], clean_prev_p: ["الصفحة السابقة", "Previous page"], clean_next_p: ["الصفحة التالية", "Next page"],
+  clean_ai: ["الذكاء الاصطناعي", "AI"], clean_fix: ["تحسين", "Improve"], clean_cut: ["القص", "Crop"],
+  clean_crop_auto: ["كشف الورقة وقصها", "Find and cut the sheet"], clean_crop_none: ["بلا قص", "No crop"],
+  clean_crop_d: ["يشيل الطاولة والإيد من صورة الموبايل ويعدّل الزاوية. اسحب النقاط الأربع بصورة «قبل» إذا تريد تعدّل القص.", "Removes the table and hand from a phone photo and squares it up. Drag the 4 dots on «before» to adjust."],
+  clean_no_paper: ["ما لقيت حواف ورقة — اسحب النقاط بنفسك", "No sheet edges found — drag the dots yourself"],
+  clean_deskew: ["تعديل الميلان", "Straighten tilt"], clean_despeckle: ["إزالة البقع والنقاط", "Remove specks"],
+  clean_bold: ["تقوية الكتابة الباهتة", "Darken faint text"], clean_keep_color: ["حفظ الختم والقلم الأزرق (ألوان)", "Keep stamps and blue pen (colour)"],
+  clean_holes: ["إزالة ثقوب الكلابسة", "Remove punch holes"], clean_strength: ["القوة", "Strength"],
+  clean_same: ["نفس القص لكل الصفحات", "Same crop for all pages"], clean_fit: ["على ورقة A4", "Put on A4"],
+  clean_angle: ["تم تعديل الميلان {a}°", "Straightened {a}°"], clean_reset_q: ["رجوع للقص التلقائي", "Back to automatic crop"],
   s_pct: ["نسبة مخصصة %", "Custom %"],
   view_list: ["عرض كقائمة", "List view"], view_cards: ["عرض كبطاقات", "Card view"],
   save_as: ["حفظ باسم", "Save as"], saved_n: ["انحفظ {n} ملف", "Saved {n} file(s)"],
@@ -2088,46 +2102,140 @@ async function saveFiles(ids) {
     if (folder) toast(t("saved_n", { n: ids.length }), "ok", { label: t("open"), fn: () => api("open_folder", folder).catch(fail) });
   } catch (e) { fail(e); }
 }
-// «🧹 تنظيف»: whiten / remove shadow / invert, with before|after of the first page it will change
-const CLEAN_MODES = ["whiten", "shadow", "invert"];
+// «🧹 تنظيف»: smart / whiten / remove shadow / invert, the sheet found and cut out of a phone photo (local AI model),
+// tilt, specks, faint text, punch holes; page by page with before|after, or all at once
+const CLEAN_MODES = ["auto", "whiten", "shadow", "invert"];
+const CLEAN_KEY = "copypro.clean";
 function openClean(f, sel, edited) {
-  let mode = "whiten", scope = sel.length ? "sel" : "all";
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(CLEAN_KEY)) || {}; } catch (_) { return {}; } })();
+  const o = { mode: "auto", crop: "auto", deskew: true, despeckle: true, bold: false, keep_color: true, holes: false, strength: 3, fit: false, same: false, ...saved };
+  let page = sel[0] ?? 0, scope = sel.length ? "sel" : "all", ver = 0, quad = null;
+  const quads = {}, done = new Set(), n = f.pages;
+  const box = (k) => `<label class="check"><input type="checkbox" data-o="${k}" ${o[k] ? "checked" : ""}>${t("clean_" + k)}</label>`;
   const bg = document.createElement("div");
   bg.className = "modal-bg";
-  bg.innerHTML = `<div class="modal wide"><div class="row"><h3 class="grow" style="margin:0">${mi("brush")} ${t("clean_t")} — ${esc(f.name)}</h3><button class="icon-btn" data-x>✕</button></div>
-    <div class="seg" id="clMode">${CLEAN_MODES.map((m) => `<button data-m="${m}">${t("clean_" + m)}</button>`).join("")}</div>
+  bg.innerHTML = `<div class="modal wide clean-dlg"><div class="row"><h3 class="grow" style="margin:0">${mi("brush")} ${t("clean_t")} — ${esc(f.name)}</h3><button class="icon-btn" data-x>✕</button></div>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><div class="seg" id="clMode">${CLEAN_MODES.map((m) => `<button data-m="${m}">${t("clean_" + m)}</button>`).join("")}</div>
+      <span class="dim" id="clUsed"></span></div>
     <p class="hint" id="clHint"></p>
-    <div class="row" style="gap:16px;margin:6px 0">
+    <div class="clean-body"><div>
+      <div class="row clean-nav"><button class="icon-btn" id="clPrev" title="${t("clean_prev_p")}">›</button><span id="clPage"></span>
+        <button class="icon-btn" id="clNext" title="${t("clean_next_p")}">‹</button><span class="grow"></span><span class="dim" id="clInfo"></span></div>
+      <div class="clean-cmp"><figure><div class="cl-wrap" id="clWrap"><img id="clBefore" alt=""><svg id="clPoly"><polygon></polygon></svg>
+          ${[0, 1, 2, 3].map((i) => `<span class="cl-dot" data-c="${i}"></span>`).join("")}</div><figcaption>${t("before")}</figcaption></figure>
+        <figure><img id="clAfter" alt=""><figcaption>${t("after")}</figcaption></figure></div>
+      <div class="cl-strip" id="clStrip">${Array.from({ length: n }, (_, i) => `<button class="cl-th" data-p="${i}"><img alt=""><b>${i + 1}</b></button>`).join("")}</div>
+    </div><div class="clean-side">
+      <h4>${t("clean_ai")}</h4>
+      <div class="seg" id="clCrop"><button data-c="auto">${t("clean_crop_auto")}</button><button data-c="none">${t("clean_crop_none")}</button></div>
+      <p class="hint">${t("clean_crop_d")}</p>
+      <button class="btn sm ghost hidden" id="clResetQ">${t("clean_reset_q")}</button>
+      ${box("same")}${box("deskew")}
+      <h4>${t("clean_fix")}</h4>${box("despeckle")}${box("bold")}${box("keep_color")}${box("holes")}
+      <label class="field"><span>${t("clean_strength")} <b id="clStrV">${o.strength}</b></span><input type="range" min="1" max="5" step="1" id="clStr" value="${o.strength}"></label>
+      <h4>${t("clean_cut")}</h4>${box("fit")}
+    </div></div>
+    <div class="row" style="gap:16px;margin-top:10px;flex-wrap:wrap">
+      <label class="check"><input type="radio" name="clScope" value="this" ${scope === "this" ? "checked" : ""}>${t("clean_this")}</label>
       <label class="check"><input type="radio" name="clScope" value="sel" ${sel.length ? "" : "disabled"} ${scope === "sel" ? "checked" : ""}>${t("clean_sel", { n: sel.length })}</label>
-      <label class="check"><input type="radio" name="clScope" value="all" ${scope === "all" ? "checked" : ""}>${t("clean_all", { n: f.pages })}</label></div>
-    <div class="clean-cmp"><figure><img id="clBefore" alt=""><figcaption>${t("before")}</figcaption></figure>
-      <figure><img id="clAfter" alt=""><figcaption>${t("after")}</figcaption></figure></div>
-    <div class="btn-row"><button class="btn" data-x>${t("cancel")}</button><button class="btn primary" id="clApply">${t("clean_apply")}</button></div></div>`;
+      <label class="check"><input type="radio" name="clScope" value="all" ${scope === "all" ? "checked" : ""}>${t("clean_all", { n })}</label>
+      <span class="grow"></span><button class="btn" id="clStep">${t("clean_next")}</button><button class="btn primary" id="clApply">${t("clean_apply")}</button></div></div>`;
   $("#modalRoot").appendChild(bg);
-  const close = () => { bg.remove(); document.removeEventListener("keydown", key); };
-  const key = (e) => { if (e.key === "Escape") close(); };
+  const close = () => { bg.remove(); document.removeEventListener("keydown", key); io.disconnect(); };
+  const key = (e) => {
+    if (e.key === "Escape") close();
+    else if (e.target.matches?.("input[type=range]")) return;
+    else if (e.key === "ArrowLeft" || e.key === "PageDown") go(page + 1);    // RTL: left is forward
+    else if (e.key === "ArrowRight" || e.key === "PageUp") go(page - 1);
+  };
   document.addEventListener("keydown", key);
   $$("[data-x]", bg).forEach((b) => (b.onclick = close));
-  let ver = 0;
+  const remember = () => { try { localStorage.setItem(CLEAN_KEY, JSON.stringify(o)); } catch (_) { /* private mode */ } };
+  // what the window sends: the shared corners (same crop) or each page's own dragged corners
+  const opts = () => ({ crop: o.crop, deskew: o.deskew, despeckle: o.despeckle, bold: o.bold, keep_color: o.keep_color,
+    holes: o.holes, strength: o.strength, fit: o.fit, quad: o.same ? quads.all ?? null : null, quads: o.same ? {} : quads });
+  const myQuad = () => (o.same ? quads.all : quads[page]) ?? null;
+  const drawQuad = () => {   // the 4 dots and the outline over «before», at the corners used
+    const on = o.crop === "auto" && quad;
+    $("#clPoly", bg).classList.toggle("hidden", !on);
+    $$(".cl-dot", bg).forEach((d, i) => {
+      d.classList.toggle("hidden", !on);
+      if (on) { d.style.left = `${quad[i][0] * 100}%`; d.style.top = `${quad[i][1] * 100}%`; }
+    });
+    if (on) {
+      const r = $("#clBefore", bg).getBoundingClientRect();
+      $("#clPoly polygon", bg).setAttribute("points", quad.map(([x, y]) => `${x * r.width},${y * r.height}`).join(" "));
+    }
+    $("#clResetQ", bg).classList.toggle("hidden", !myQuad());
+  };
   const show = async () => {
-    $$("#clMode button", bg).forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
-    $("#clHint", bg).textContent = t("clean_" + mode + "_d");
-    const v = ++ver, page = scope === "sel" ? sel[0] : 0;
+    $$("#clMode button", bg).forEach((b) => b.classList.toggle("on", b.dataset.m === o.mode));
+    $$("#clCrop button", bg).forEach((b) => b.classList.toggle("on", b.dataset.c === o.crop));
+    $("#clHint", bg).textContent = t("clean_" + o.mode + "_d");
+    $("#clPage", bg).textContent = t("clean_page", { i: page + 1, n });
+    $("#clPrev", bg).disabled = page === 0; $("#clNext", bg).disabled = page >= n - 1;
+    $$(".cl-th", bg).forEach((b) => { b.classList.toggle("cur", +b.dataset.p === page); b.classList.toggle("done", done.has(+b.dataset.p)); });
+    $(`.cl-th[data-p="${page}"]`, bg)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const v = ++ver;
     $("#clAfter", bg).style.opacity = 0.4;
     try {
-      const r = await api("clean_preview", f.id, page, mode);
+      const r = await api("clean_preview", f.id, page, o.mode, { ...opts(), quad: myQuad(), quads: {} });
       if (v !== ver) return;
+      quad = r.quad;
       $("#clBefore", bg).src = r.before; $("#clAfter", bg).src = r.after; $("#clAfter", bg).style.opacity = 1;
+      $("#clUsed", bg).textContent = o.mode === "auto" ? t("clean_used", { m: t("clean_" + r.mode) }) : "";
+      $("#clInfo", bg).textContent = o.crop === "auto" && !r.quad ? t("clean_no_paper") : Math.abs(r.angle) >= 0.3 ? t("clean_angle", { a: r.angle }) : "";
+      if (o.crop === "auto" && !quad) quad = [[0.04, 0.04], [0.96, 0.04], [0.96, 0.96], [0.04, 0.96]];   // dots to drag by hand
+      $("#clBefore", bg).decode().then(drawQuad, drawQuad);
     } catch (e) { fail(e); }
   };
-  $("#clMode", bg).onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) { mode = b.dataset.m; show(); } };
-  $$("input[name=clScope]", bg).forEach((r) => (r.onchange = () => { scope = r.value; show(); }));
+  const go = (p) => { if (p >= 0 && p < n && p !== page) { page = p; show(); } };
+  // dragging a corner: that page's own crop (or every page's, with «same crop»)
+  $$(".cl-dot", bg).forEach((d) => (d.onpointerdown = (e) => {
+    e.preventDefault();
+    d.setPointerCapture(e.pointerId);
+    const i = +d.dataset.c, r = $("#clBefore", bg).getBoundingClientRect(), clamp = (v) => Math.min(1, Math.max(0, v));
+    d.onpointermove = (m) => { quad[i] = [clamp((m.clientX - r.left) / r.width), clamp((m.clientY - r.top) / r.height)]; drawQuad(); };
+    d.onpointerup = () => {
+      d.onpointermove = d.onpointerup = null;
+      const q = quad.map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)]);
+      if (o.same) quads.all = q; else quads[page] = q;
+      show();
+    };
+  }));
+  $("#clResetQ", bg).onclick = () => { if (o.same) delete quads.all; else delete quads[page]; show(); };
+  $("#clMode", bg).onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) { o.mode = b.dataset.m; remember(); show(); } };
+  $("#clCrop", bg).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { o.crop = b.dataset.c; remember(); show(); } };
+  $$("[data-o]", bg).forEach((c) => (c.onchange = () => { o[c.dataset.o] = c.checked; remember(); show(); }));
+  $("#clStr", bg).oninput = (e) => { $("#clStrV", bg).textContent = e.target.value; };
+  $("#clStr", bg).onchange = (e) => { o.strength = +e.target.value; remember(); show(); };
+  $("#clPrev", bg).onclick = () => go(page - 1);
+  $("#clNext", bg).onclick = () => go(page + 1);
+  $("#clStrip", bg).onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) go(+b.dataset.p); };
+  $$("input[name=clScope]", bg).forEach((r) => (r.onchange = () => { scope = r.value; }));
+  // page pictures for the strip, loaded as they scroll into view
+  const io = new IntersectionObserver((es) => es.forEach((en) => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    api("page_img", f.id, +en.target.dataset.p, 90).then((u) => ($("img", en.target).src = u)).catch(() => {});
+  }), { root: $("#clStrip", bg) });
+  $$(".cl-th", bg).forEach((b) => io.observe(b));
+  const busy = (btn, on, label) => { btn.disabled = on; btn.textContent = on ? t("working") : label; };
+  $("#clStep", bg).onclick = async (e) => {   // this page now, then the next one
+    busy(e.target, true);
+    const ok = await edited(() => api("clean_pages", f.id, [page], o.mode, opts()));
+    busy(e.target, false, t("clean_next"));
+    if (!ok) return;
+    done.add(page);
+    const th = $(`.cl-th[data-p="${page}"] img`, bg);
+    api("page_img", f.id, page, 90).then((u) => (th.src = u)).catch(() => {});
+    if (page < n - 1) go(page + 1); else { toast(t("clean_done"), "ok"); close(); }
+  };
   $("#clApply", bg).onclick = async (e) => {
-    e.target.disabled = true; e.target.textContent = t("working");
-    if (await edited(() => api("clean_pages", f.id, scope === "sel" ? sel : [], mode))) {
-      toast(t("clean_done"), "ok");
-      close();
-    } else { e.target.disabled = false; e.target.textContent = t("clean_apply"); }
+    busy(e.target, true);
+    const pages = scope === "this" ? [page] : scope === "sel" ? sel : [];
+    if (await edited(() => api("clean_pages", f.id, pages, o.mode, opts()))) { toast(t("clean_done"), "ok"); close(); }
+    else busy(e.target, false, t("clean_apply"));
   };
   show();
 }

@@ -368,11 +368,11 @@ class Store:
         info = pdftools.stack_landscape(f["path"], tmp)
         return info, self._replace_content(fid, f, tmp)
 
-    def clean_pages(self, fid, pages, mode):
-        """Whiten / remove shadow / invert the chosen pages (all when empty) of the same file, undoable."""
+    def clean_pages(self, fid, pages, mode, opts=None):
+        """Clean / cut out / straighten the chosen pages (all when empty) of the same file, undoable."""
         f = self.get_file(fid)
         tmp = unique_path(self.tmp_dir, f"edit-{fid}.pdf")
-        pdftools.clean_pages(f["path"], tmp, [int(p) for p in pages or []], mode)
+        pdftools.clean_pages(f["path"], tmp, [int(p) for p in pages or []], mode, opts)
         return self._replace_content(fid, f, tmp)
 
     def page_undo(self, fid):
