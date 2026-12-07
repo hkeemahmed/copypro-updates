@@ -263,7 +263,9 @@ def detect(img):
 MODELS = Path(__file__).resolve().parent.parent / "models"   # next to core/, also inside the built app (_internal)
 SEG_SIZE = 192          # u2netp input: 99.5 % the same cut-out as at its native 320 px, 3x faster
 AI_IOU = .96            # least overlap of the found card with the model's cut-out (see ai_corners)
-_nets, _net_lock = {}, __import__("threading").Lock()        # an OpenCV Net is not safe to run from two threads
+# an OpenCV Net is not safe to run from two threads. One shared copy is also the faster one: a Net already uses every
+# core, so per-thread copies running side by side only fought over them (24 pages: 34 s instead of 19 s).
+_nets, _net_lock = {}, __import__("threading").Lock()
 
 
 def _net(name):

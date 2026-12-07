@@ -139,21 +139,23 @@ CLEAN_DPI = 200
 def _clean_image(img, mode, lo=60, hi=215):
     """Fix a dark page photo/scan. whiten: paper white, text black (grey/yellow paper, dark scans);
     shadow: only even out the light (hand/phone shadow); invert: white text on black -> black on white."""
+    import cv2   # here, not at the top: OpenCV costs start-up time and only cleaning needs it
+    import numpy as np
     img = img.convert("RGB")
     if mode == "invert":
         return ImageOps.invert(img)
     w, h = img.size
-
-    def paper(ch):   # the paper's own colour everywhere: shrink, drop the (dark) text with a max filter, blur, grow back
-        small = ch.resize((max(1, w // 8), max(1, h // 8)), Image.Resampling.BILINEAR)
-        return small.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(4)).resize((w, h), Image.Resampling.BILINEAR)
+    a = np.asarray(img)
+    # the paper's own colour everywhere: shrink, drop the (dark) text with a max filter, blur, grow back
+    small = cv2.resize(a, (max(1, w // 8), max(1, h // 8)), interpolation=cv2.INTER_LINEAR)
+    small = cv2.GaussianBlur(cv2.dilate(small, np.ones((5, 5), np.uint8)), (0, 0), 4)
+    paper = cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
     # each colour / the paper's same colour: paper becomes white (shadow and yellow/grey tint go), ink colours stay
-    chans = [ImageMath.lambda_eval(lambda a: a["convert"](a["min"](a["c"] * 255 / (a["b"] + 1), 255), "L"), c=ch, b=paper(ch))
-             for ch in img.split()]
-    out = Image.merge("RGB", chans)
+    out = cv2.divide(a, cv2.add(paper, 1), scale=255)
     if mode == "whiten":   # stronger: light grey -> white, faint text -> darker (lo/hi: the «القوة» slider)
-        out = out.point(lambda v: 0 if v < lo else 255 if v > hi else (v - lo) * 255 // (hi - lo))
-    return out
+        lut = np.clip((np.arange(256) - lo) * 255 // (hi - lo), 0, 255).astype(np.uint8)
+        out = cv2.LUT(out, lut)
+    return Image.fromarray(out)
 
 
 def _page_image(page, dpi):
@@ -193,22 +195,39 @@ def clean_pages(path, out, pages, mode, opts=None):
     sel = set(pages) if pages else set(range(src.page_count))
     if any(not 0 <= p < src.page_count for p in sel):
         raise AppError("page_out_of_range")
+    from collections import deque
+    from concurrent.futures import ThreadPoolExecutor
     dst = pymupdf.open()
-    for i, page in enumerate(src):
-        if i not in sel:
-            dst.insert_pdf(src, from_page=i, to_page=i)
-            continue
-        img, info = docclean.process(_page_image(page, CLEAN_DPI), mode, _page_opts(opts, i), CLEAN_DPI / 25.4)
+
+    def work(i, img):   # runs on a worker thread: OpenCV lets go of the GIL, so pages are cleaned side by side
+        img, info = docclean.process(img, mode, _page_opts(opts, i), CLEAN_DPI / 25.4)
         buf = io.BytesIO()
         img.save(buf, "JPEG", quality=88)
-        w, h = page.rect.width, page.rect.height
+        return buf.getvalue(), img.size, info
+
+    def place(i, fut):   # pages go into the new file in their order
+        if fut is None:
+            dst.insert_pdf(src, from_page=i, to_page=i)
+            return
+        data, (iw, ih), info = fut.result()
+        w, h = src[i].rect.width, src[i].rect.height
         if fit:
-            w, h = A4 if img.height >= img.width else A4[::-1]
+            w, h = A4 if ih >= iw else A4[::-1]
         elif info["changed"]:
-            h = w * img.height / img.width
+            h = w * ih / iw
         new = dst.new_page(width=w, height=h)
         # on A4: a 5 mm margin (printers cannot reach the edge), the picture centred at its own shape
-        new.insert_image(new.rect + (5 * MM, 5 * MM, -5 * MM, -5 * MM) if fit else new.rect, stream=buf.getvalue())
+        new.insert_image(new.rect + (5 * MM, 5 * MM, -5 * MM, -5 * MM) if fit else new.rect, stream=data)
+
+    workers = max(1, min(8, os.cpu_count() or 2))
+    with ThreadPoolExecutor(workers) as ex:
+        todo = deque()
+        for i, page in enumerate(src):   # MuPDF draws pages one at a time; only the cleaning runs in parallel
+            todo.append((i, ex.submit(work, i, _page_image(page, CLEAN_DPI)) if i in sel else None))
+            while len(todo) > 2 * workers:   # a few pages ahead, not the whole file in memory
+                place(*todo.popleft())
+        while todo:
+            place(*todo.popleft())
     dst.save(out, garbage=3, deflate=True)
     return {"pages": len(sel)}
 

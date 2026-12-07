@@ -35,15 +35,25 @@ def find_paper(img):
     what lies outside it is darker than the paper (a table), not more white page (a box drawn on a scan)."""
     small = img.convert("RGB")
     small.thumbnail((DETECT_PX, DETECT_PX))
-    corners, sure = idcards.detect(small)
-    if corners is None:
-        return None
     w, h = small.size
+    g = np.asarray(small.convert("L"))
+    # fast: the cut-out model (0.3 s), else the brightest big shape (the sheet on a darker table, ~10 ms).
+    # The slow edge search of the ID cards (~2 s) is not worth it here: a flat scan always ended there.
+    corners = idcards.ai_corners(small)
+    if corners is None:
+        _, light = cv2.threshold(cv2.GaussianBlur(g, (9, 9), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        cnts, _ = cv2.findContours(light, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if not cnts:
+            return None
+        hull = cv2.convexHull(max(cnts, key=cv2.contourArea))
+        q = cv2.approxPolyDP(hull, .02 * cv2.arcLength(hull, True), True)
+        if len(q) != 4 or cv2.contourArea(q) < .9 * cv2.contourArea(hull):
+            return None
+        corners = idcards.refine(small, q.reshape(4, 2).astype(np.float32))
     q = np.float32(corners)
     share = cv2.contourArea(q) / (w * h)
-    if not .25 <= share <= .95 or (not sure and share < .5):
+    if not .25 <= share <= .95:
         return None
-    g = np.asarray(small.convert("L"))
     inside = np.zeros((h, w), np.uint8)
     cv2.fillPoly(inside, [np.int32(np.round(q))], 255)
     inner = cv2.erode(inside, np.ones((15, 15), np.uint8)) > 0

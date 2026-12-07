@@ -1,7 +1,7 @@
 ; CopyPro installer (Inno Setup 6). Build: ISCC installer\CopyPro.iss  ->  installer\Output\CopyPro-Setup-2.0.0.exe
 ; Installs for the current user only (no admin). The app itself adds «فتح بـ CopyPro» on first run;
 ; these registry lines only make sure the uninstaller removes it again.
-#define AppVersion "2.18.0"
+#define AppVersion "2.18.1"
 
 [Setup]
 AppId={{7C1E2B54-9A3D-4F6E-B1C8-5D20C0FF2026}
