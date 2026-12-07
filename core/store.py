@@ -57,6 +57,7 @@ DEFAULTS = {
     "id_spacing": {"margin": 5, "gap": 4},   # mm: page edge to card, card to card
     "id_front": "right",                     # front side's place on a row: right | left
     "id_cut_lines": True,                    # thin grey frame around each card on the sheet, to cut along
+    "inbox_style": 1,                        # look of the «الوارد» file list: 1-9 (web/app.css .ist-N)
 }
 
 
@@ -153,6 +154,8 @@ class Store:
                                              for n in ("mono1", "mono2", "color1", "color2")):
                     raise AppError("bad_value", k)
                 if (k == "id_front" and v not in ("right", "left")) or (k == "id_cut_lines" and not isinstance(v, bool)):
+                    raise AppError("bad_value", k)
+                if k == "inbox_style" and (type(v) is not int or not 1 <= v <= 9):
                     raise AppError("bad_value", k)
                 # turning watching on: only files that arrive from now on are imported
                 if k in ("telegram_watch", "whatsapp_watch") and v and not self._settings[k]:

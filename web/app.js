@@ -111,6 +111,11 @@ const I18N = {
   confirm_delete_pages: ["حذف {n} صفحة من الملف؟ يمكنك التراجع.", "Delete {n} page(s)? You can undo."],
   nothing_to_undo: ["لا يوجد ما يمكن التراجع عنه", "Nothing to undo"], cannot_delete_all_pages: ["لا يمكن حذف كل الصفحات؛ احذف الملف بدلاً من ذلك", "Cannot delete every page; delete the file instead"],
   need_two_files: ["اختر ملفين على الأقل", "Select at least two files"],
+  ist: ["شكل الوارد", "Inbox look"], ist_d: ["شكل قائمة الملفات في تبويب الوارد", "How the Inbox file list looks"],
+  ist_1: ["رأس بنفسجي", "Purple header"], ist_2: ["داكن", "Dark"], ist_3: ["شريط المصدر", "Source stripe"],
+  ist_4: ["مربعات كبيرة", "Big tiles"], ist_5: ["كبسولات", "Pills"], ist_6: ["جدول مخطط", "Striped table"],
+  ist_7: ["عمودين", "Two columns"], ist_8: ["لون الحالة", "Status colour"], ist_9: ["أرقام كبيرة", "Big numbers"],
+  ist_new: ["جديد", "New"], ist_done: ["مطبوع", "Printed"],
   cleanup: ["التنظيف التلقائي", "Auto-clean"], cleanup_d: ["حذف الملفات الأقدم من هذا العدد من الأيام (0 = إيقاف)", "Delete files older than this many days (0 = off)"],
   cleaned_n: ["التنظيف التلقائي حذف {n} ملف قديم", "Auto-clean removed {n} old file(s)"],
   presets: ["أزرار جاهزة", "Ready buttons"], preset_save: ["＋ حفظ الإعداد الحالي كزر", "＋ Save current setup as a button"],
@@ -1113,7 +1118,10 @@ function openSettings() {
   d.innerHTML = `<div class="drawer-head"><h2 class="grow">${t("settings")}</h2><button class="icon-btn" id="drClose" title="${t("close")}">✕</button></div>
     ${grp(mi("view"), "g_look", `<div class="set-grid"><span>${t("theme")}</span><div class="seg" id="themeSeg">${["light", "dark", "system", "glass"]
       .map((m) => `<button data-m="${m}">${t("th_" + m)}</button>`).join("")}</div>
-      <span>${t("language")}</span><div class="seg" id="langSeg"><button data-l="ar">العربية</button><button data-l="en">English</button></div></div>`)}
+      <span>${t("language")}</span><div class="seg" id="langSeg"><button data-l="ar">العربية</button><button data-l="en">English</button></div>
+      <span>${t("ist")}</span><div><div class="ist-pick" id="istPick" role="radiogroup" aria-label="${t("ist")}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
+        `<button type="button" role="radio" data-ist="${n}" class="ist-opt ist-p${n}"><i aria-hidden="true"><b></b><b></b><b></b></i>${t("ist_" + n)}</button>`).join("")}</div>
+        <small class="dim">${t("ist_d")}</small></div></div>`)}
     ${grp(mi("print"), "printer_status", `<div id="prList"></div><p class="hint">${t("printers_note")}</p>`, true)}
     ${grp(mi("settings"), "g_engine", `<div id="engCard"></div>`)}
     ${grp(mi("send"), "src_telegram_t", `<div id="src_telegram"></div>`)}
@@ -1127,6 +1135,18 @@ function openSettings() {
   resizable(d, { prop: "--w-drawer", edge: "start", min: 420, max: 960 });   // innerHTML above removed the old handle
   $$("#themeSeg button").forEach((b) => (b.onclick = () => saveSetting({ theme: b.dataset.m }).then(() => applyTheme(b.dataset.m))));
   applyTheme(S.settings.theme || "light");
+  const istOn = () => $$("#istPick [data-ist]").forEach((b) => {
+    const on = +b.dataset.ist === istNow();
+    b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  istOn();
+  $("#istPick").onclick = async (e) => {
+    const b = e.target.closest("[data-ist]");
+    if (!b) return;
+    try { await saveSetting({ inbox_style: +b.dataset.ist }, false); } catch (_) { /* saveSetting showed it */ }
+    istOn();
+    if (S.tab === "files") drawFileList();
+  };
   $$("#langSeg button").forEach((b) => {
     b.classList.toggle("on", b.dataset.l === LANG);
     b.onclick = () => { if (b.dataset.l !== LANG) { closeSettings(); setLang(b.dataset.l); } };
@@ -1205,7 +1225,7 @@ function sourceCard(src) {
 }
 function drawFileList() {
   $("#sub").innerHTML = `<div class="files-layout">
-  <section class="card flist">
+  <section class="card flist ist-${istNow()}">
     <div class="row fl-head"><h3 class="step-h grow">${stepH(1, "step_pick")}</h3>
       <button class="icon-btn" id="viewTgl"></button>
       <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button></div>
@@ -1277,6 +1297,8 @@ function drawFileList() {
   drawQuickPrint();
   resizable($(".flist"), { prop: "--w-flist", edge: "end", min: 300, max: 620, keep: () => $("#viewer") });   // 300: the work tabs fit whole
 }
+// the Inbox list's look, chosen in Settings (1-9; CSS .ist-N): 4 is always tiles, 7 always the two-column list
+const istNow = () => Math.min(9, Math.max(1, +S.settings?.inbox_style || 1));
 // source tabs in the Files list; «الحاسبة» = files added on this PC (drag/drop, import, open-with) and tool results
 const SRC_TABS = { all: null, mobile: ["mobile"], telegram: ["telegram"], whatsapp: ["whatsapp"], pc: ["manual", "tool"] };
 // work-list tabs: what is still to print / new / printed / everything, with counts in the chosen source
@@ -1357,8 +1379,10 @@ function drawRows() {
   if (!rows) return;
   drawSrcChips();
   const list = filtered();
-  const cards = S.fview === "cards";
+  const ist = istNow();
+  const cards = ist === 4 || (ist !== 7 && S.fview === "cards");
   rows.closest("table").classList.toggle("cards-mode", cards);
+  $("#viewTgl").classList.toggle("hidden", ist === 4 || ist === 7);
   $("#viewTgl").innerHTML = mi(cards ? "list" : "grid");
   $("#viewTgl").title = t(cards ? "view_list" : "view_cards");
   // one customer's files that came in together get a header; clicking it ticks them all
@@ -1378,7 +1402,7 @@ function drawRows() {
     rows.innerHTML = list.length ? `<tr><td colspan="4"><div class="fcards">${list.map((f) => {
       const n = S.ticked.indexOf(f.id);
       return head(f, true) + (() => {
-      return `<div class="fcard ${f.id === S.current ? "cur" : ""}" data-id="${f.id}">
+      return `<div class="fcard ${f.id === S.current ? "cur" : ""} ${isNew(f) ? "st-new" : "st-done"}" data-id="${f.id}" data-src="${f.source}">
         <div class="fthumb"><img data-th="${f.id}" alt="">
           <label class="fpick"><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}>${n >= 0 ? `<b>${n + 1}</b>` : ""}</label>
           <button class="icon-btn danger fdel" data-act="del" title="${t("delete")}">${mi("delete")}</button></div>
@@ -1391,12 +1415,14 @@ function drawRows() {
   } else rows.innerHTML = list.map((f, i) => {
     const n = S.ticked.indexOf(f.id);
     const sep = S.pst === "work" && !isNew(f) && (i === 0 || isNew(list[i - 1])) ? `<tr class="sep-row"><td colspan="4">${t("printed_today")}</td></tr>` : "";
-    return sep + head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
+    return sep + head(f, false) + `<tr data-id="${f.id}" data-src="${f.source}" class="${f.id === S.current ? "cur" : ""} ${isNew(f) ? "st-new" : "st-done"}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
         <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")} · ${fmtSize(f.size)}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
+  if (ist === 7 && !cards && list.length) rows.insertAdjacentHTML("afterbegin", ["new", "done"].map((k) =>
+    `<tr class="ist7-h ${k}"><td colspan="4">${t("ist_" + k)} <small>${fmtNum(list.filter((f) => isNew(f) === (k === "new")).length)}</small></td></tr>`).join(""));
   const old = S.pst === "work" ? S.inbox.filter(isOld).length : 0;
   if (old) rows.insertAdjacentHTML("beforeend", `<tr class="sep-row"><td colspan="4"><button type="button" class="btn sm ghost" id="oldTgl">${S.showOld ? t("old_hide") : t("old_show", { n: fmtNum(old) })}</button></td></tr>`);
   $("#oldTgl")?.addEventListener("click", () => { S.showOld = !S.showOld; drawRows(); });

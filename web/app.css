@@ -643,3 +643,130 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 .flist tr.sep-row td { padding: 10px 6px 4px; font-size: 12px; color: var(--dim); border-bottom: 0; background: none; }
 .flist tr.sep-row .btn { width: 100%; justify-content: center; }
 #drawer > #pform { margin: 0 0 12px; }
+
+/* ================================================================ 2.20 Inbox list looks (Settings → المظهر → شكل الوارد) */
+.ist-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 4px; }
+.ist-opt { display: grid; gap: 5px; justify-items: center; padding: 7px 4px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap; }
+.ist-opt:hover { border-color: var(--accent); }
+.ist-opt.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent2); color: var(--accent); font-weight: 600; }
+.ist-opt i { display: grid; gap: 3px; width: 100%; max-width: 74px; padding: 4px; border-radius: 6px; background: var(--bg); box-sizing: border-box; }
+.ist-opt i b { height: 6px; border-radius: 3px; background: var(--line); }
+.ist-p1 i { border-top: 6px solid #593bfe; } .ist-p1 i b { background: #fff; border: 1px solid var(--line); }
+.ist-p2 i { background: #141a33; } .ist-p2 i b { background: #2e3660; } .ist-p2 i b:first-child { background: #8b75ff; box-shadow: 0 0 5px #8b75ff; }
+.ist-p3 i b { border-inline-start: 4px solid #2b8fd6; } .ist-p3 i b:nth-child(2) { border-color: #3fbf6a; } .ist-p3 i b:nth-child(3) { border-color: #22a06b; }
+.ist-p4 i { grid-template-columns: 1fr 1fr; } .ist-p4 i b { height: 14px; background: #efebff; border: 1px solid #593bfe; } .ist-p4 i b:nth-child(2) { background: #e3f7ea; border-color: #12a150; } .ist-p4 i b:nth-child(3) { display: none; }
+.ist-p5 i b { height: 7px; border-radius: 99px; background: #efebff; }
+.ist-p6 i { border-top: 4px solid #593bfe; gap: 0; } .ist-p6 i b { border-radius: 0; background: transparent; } .ist-p6 i b:nth-child(2) { background: #e8e4ff; }
+.ist-p7 i { grid-template-columns: 1fr 1fr; } .ist-p7 i b { height: 14px; background: #fff4d6; } .ist-p7 i b:nth-child(2) { background: #e3f7ea; } .ist-p7 i b:nth-child(3) { display: none; }
+.ist-p8 i b:nth-child(1) { background: #ffe9a8; } .ist-p8 i b:nth-child(2) { background: #bdeccd; } .ist-p8 i b:nth-child(3) { background: #bdeccd; }
+.ist-p9 i { grid-template-columns: repeat(3, 1fr); } .ist-p9 i b { height: 12px; background: #2b8fd6; } .ist-p9 i b:nth-child(2) { background: #3fbf6a; } .ist-p9 i b:nth-child(3) { background: #22a06b; }
+
+/* a colour per source, for the styles that show it */
+.flist [data-src] { --sc: #8a94a3; }
+.flist [data-src="all"] { --sc: var(--fill); }
+.flist [data-src="mobile"] { --sc: #22a06b; }
+.flist [data-src="telegram"] { --sc: #2b8fd6; }
+.flist [data-src="whatsapp"] { --sc: #3fbf6a; }
+
+/* rows as separate rounded cards (1 purple header, 5 pills) */
+.flist.ist-1 .table-wrap, .flist.ist-5 .table-wrap { background: var(--bg); border-color: transparent; padding-inline: 6px; }
+.flist.ist-1 table, .flist.ist-5 table { border-collapse: separate; border-spacing: 0 6px; }
+.flist.ist-1 #rows tr[data-id] td, .flist.ist-5 #rows tr[data-id] td { background: var(--panel); border: 0; border-block: 1px solid var(--line); }
+.flist.ist-1 #rows tr[data-id] td:first-child, .flist.ist-5 #rows tr[data-id] td:first-child { border-inline-start: 1px solid var(--line); }
+.flist.ist-1 #rows tr[data-id] td:last-child, .flist.ist-5 #rows tr[data-id] td:last-child { border-inline-end: 1px solid var(--line); }
+.flist.ist-1 #rows tr[data-id] td:first-child { border-start-start-radius: 10px; border-end-start-radius: 10px; }
+.flist.ist-1 #rows tr[data-id] td:last-child { border-start-end-radius: 10px; border-end-end-radius: 10px; }
+.flist.ist-1 #rows tr[data-id]:hover td, .flist.ist-5 #rows tr[data-id]:hover td { background: var(--hover); }
+.flist.ist-1 #rows tr.cur td, .flist.ist-5 #rows tr.cur td { background: var(--accent2); border-color: var(--accent); }
+.flist.ist-1 .fl-head { background: var(--fill); color: #fff; border-radius: 12px; padding: 8px 10px; }
+.flist.ist-1 .fl-head .icon-btn { color: #fff; }
+.flist.ist-1 .fl-head .step-n { background: rgba(255,255,255,.22); color: #fff; }
+.flist.ist-5 #rows tr[data-id] td:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; padding-inline-start: 10px; }
+.flist.ist-5 #rows tr[data-id] td:last-child { border-start-end-radius: 999px; border-end-end-radius: 999px; }
+.flist.ist-5 #rows td.acts .icon-btn { border-radius: 50%; background: var(--panel2); }
+.flist.ist-5 .pst-seg, .flist.ist-5 .pst-seg button, .flist.ist-5 .mini-sel { border-radius: 999px; }
+.flist.ist-5 .fcard, .flist.ist-5 .fthumb { border-radius: 18px; }
+
+/* 2 dark panel with a glowing accent; a green dot on what is still to print */
+.flist.ist-2 { --bg: #0f1430; --panel: #19203f; --panel2: #202852; --hover: #232c58; --line: #2a3156; --text: #e8eaf6; --dim: #9aa3c7;
+  --accent: #a593ff; --accent2: #2c2660; --fill: #6d55ff; background: #141a33; color: var(--text); border-color: #2a3156; }
+.flist.ist-2 .table-wrap { background: #141a33; }
+.flist.ist-2 select, .flist.ist-2 input { background: var(--panel); color: var(--text); border-color: var(--line); }
+.flist.ist-2 #rows tr.cur td { background: var(--accent2); }
+.flist.ist-2 #rows tr.cur td:first-child { border-inline-start: 3px solid var(--accent); }
+.flist.ist-2 #rows tr.cur td.fname span { color: #fff; text-shadow: 0 0 10px rgba(165,147,255,.7); }
+.flist.ist-2 #rows tr.st-new td.fname::before, .flist.ist-2 .fcard.st-new .fcap::before {
+  content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 6px; display: inline-block;
+  background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+.flist.ist-2 .pst-seg button.on { box-shadow: 0 0 10px rgba(109,85,255,.55); }
+.flist.ist-2 .chip.on { box-shadow: 0 0 10px rgba(109,85,255,.55); }
+.flist.ist-2 .fthumb { background: #e9ecf8; }
+
+/* 3 a coloured stripe per source */
+.flist.ist-3 #rows tr[data-id] td:first-child { border-inline-start: 4px solid var(--sc); }
+.flist.ist-3 .fcard[data-src] { border-inline-start: 4px solid var(--sc); }
+.flist.ist-3 .chip[data-src]::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 5px; background: var(--sc); }
+.flist.ist-3 .chip.on[data-src]::before { background: #fff; }
+
+/* 4 big tiles (always the tiles view): purple = new, green = printed */
+.flist.ist-4 .fcards { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; padding: 8px; }
+.flist.ist-4 .fthumb { height: 150px; }
+.flist.ist-4 .fcard { border-width: 2px; padding: 7px; }
+.flist.ist-4 .fcard.st-new { border-color: var(--accent); background: var(--accent2); }
+.flist.ist-4 .fcard.st-done { border-color: var(--ok); background: var(--ok-bg); }
+.flist.ist-4 .fcard.cur { box-shadow: 0 0 0 3px var(--accent); }
+.flist.ist-4 .fcap { font-weight: 600; font-size: 13.5px; }
+
+/* 6 striped table: purple bar over it, bigger text */
+.flist.ist-6 .row.fl-tools { background: var(--fill); color: #fff; border-radius: 10px 10px 0 0; padding: 6px 10px; margin-bottom: 0; }
+.flist.ist-6 .fl-tools .mini-sel { background: rgba(255,255,255,.18); color: #fff; border-color: transparent; }
+.flist.ist-6 .fl-tools .mini-sel option { color: #000; }
+.flist.ist-6 .table-wrap { border-radius: 0 0 var(--r) var(--r); border-top: 0; }
+.flist.ist-6 #rows tr[data-id] td { padding-block: 9px; border-color: transparent; }
+.flist.ist-6 #rows tr[data-id]:nth-child(even of [data-id]) td { background: var(--accent2); }
+.flist.ist-6 #rows tr[data-id]:hover td { background: var(--hover); }
+.flist.ist-6 #rows tr.cur td { background: var(--accent2); box-shadow: inset 0 0 0 9999px rgba(89,59,254,.08); }
+.flist.ist-6 .fn > span { font-size: 15px; font-weight: 500; }
+.flist.ist-6 .fn small { font-size: 12.5px; }
+.flist.ist-6 .badge.pst { font-size: 12px; padding: 2px 9px; }
+
+/* 7 two columns: «جديد» on one side, «مطبوع» on the other */
+.flist.ist-7 table, .flist.ist-7 colgroup { display: block; }
+.flist.ist-7 colgroup { display: none; }
+.flist.ist-7 #rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 6px; padding: 6px; align-items: start; }
+.flist.ist-7 #rows > tr { display: flex; align-items: center; min-width: 0; grid-column: 1 / -1; }
+.flist.ist-7 #rows > tr > td { display: block; border: 0; background: none; padding: 5px 3px; }
+.flist.ist-7 #rows > tr.grp-row, .flist.ist-7 #rows > tr.sep-row:not(:has(#oldTgl)) { display: none; }
+.flist.ist-7 #rows > tr[data-id] { border: 1px solid var(--line); border-radius: 10px; }
+.flist.ist-7 #rows > tr.st-new { grid-column: 1; background: var(--warn-bg); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.flist.ist-7 #rows > tr.st-done { grid-column: 2; background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.flist.ist-7 #rows > tr.cur { box-shadow: 0 0 0 2px var(--accent); }
+.flist.ist-7 #rows > tr > td.fname { flex: 1; min-width: 0; }
+.flist.ist-7 #rows > tr > td.tick-no, .flist.ist-7 #rows > tr > td.acts, .flist.ist-7 #rows .badge.pst, .flist.ist-7 #rows svg.fi { display: none; }
+.flist.ist-7 #rows .fn { grid-template-columns: minmax(0, 1fr); }
+.flist.ist-7 #rows > tr.ist7-h { grid-row: 1; font-weight: 700; font-size: 13px; border-radius: 8px; }
+.flist.ist-7 #rows > tr.ist7-h td { padding: 6px 10px; width: 100%; }
+.flist.ist-7 #rows > tr.ist7-h.new { grid-column: 1; background: #ffd970; color: #5a3d00; }
+.flist.ist-7 #rows > tr.ist7-h.done { grid-column: 2; background: #12a150; color: #fff; }
+.flist.ist-7 #rows > tr.ist7-h small { opacity: .8; font-weight: 500; }
+.flist.ist-7 #rows > tr.sep-row td { width: 100%; }
+
+/* 8 the whole row in its status colour: yellow = new, green = printed */
+.flist.ist-8 #rows tr.st-new td { background: var(--warn-bg); }
+.flist.ist-8 #rows tr.st-done td { background: var(--ok-bg); }
+.flist.ist-8 #rows tr.st-new:hover td { background: color-mix(in srgb, var(--warn-bg), var(--warn) 14%); }
+.flist.ist-8 #rows tr.st-done:hover td { background: color-mix(in srgb, var(--ok-bg), var(--ok) 14%); }
+.flist.ist-8 #rows tr.cur td { box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--accent) 12%, transparent); }
+.flist.ist-8 #rows tr.cur td:first-child { border-inline-start: 3px solid var(--accent); }
+.flist.ist-8 .fcard.st-new { background: var(--warn-bg); } .flist.ist-8 .fcard.st-done { background: var(--ok-bg); }
+
+/* 9 the source tabs as big coloured counters */
+.flist.ist-9 .src-row { display: block; }
+.flist.ist-9 #srcChips { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 5px; width: 100%; }
+.flist.ist-9 .chip[data-src] { display: flex; flex-direction: column-reverse; align-items: center; gap: 0; padding: 6px 2px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--sc) 30%, transparent); background: color-mix(in srgb, var(--sc) 12%, var(--panel)); color: var(--sc);
+  font-size: 11.5px; font-weight: 600; white-space: nowrap; min-width: 0; }
+.flist.ist-9 .chip[data-src] small { margin: 0; font-size: 22px; line-height: 1.15; font-weight: 800; color: var(--sc); }
+.flist.ist-9 .chip.on[data-src] { background: var(--sc); border-color: var(--sc); color: #fff; }
+.flist.ist-9 .chip.on[data-src] small { color: #fff; }

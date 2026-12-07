@@ -270,6 +270,12 @@ def test_sizes_setting(tmp):
     assert st.settings()["id_spacing"] == {"margin": 5, "gap": 0}             # merged, 0 kept
     expect_error("bad_value", st.update_settings, {"id_spacing": {"margin": 99}})
     assert Store(tmp / "h").settings()["id_spacing"]["gap"] == 0               # survives a restart
+    # the Inbox list's look (Settings): 1-9 only
+    assert st.settings()["inbox_style"] == 1
+    st.update_settings({"inbox_style": 7})
+    assert Store(tmp / "h").settings()["inbox_style"] == 7
+    for bad in (0, 10, "3", 2.5, True):
+        expect_error("bad_value", st.update_settings, {"inbox_style": bad})
 
 
 def test_pdf_true_size(tmp):
