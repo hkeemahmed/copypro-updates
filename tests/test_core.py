@@ -80,8 +80,11 @@ def test_docclean(src):
     # «ذكي»: white text on black -> invert; a colour photo -> shadow (keeps its colours)
     black = Image.new("RGB", (400, 560), (15, 15, 15)); ImageDraw.Draw(black).rectangle([60, 100, 340, 120], fill=(240,) * 3)
     assert docclean.process(black, "auto")[1]["mode"] == "invert"
-    colour = Image.new("RGB", (400, 560), (200, 60, 40))
+    colour = Image.new("RGB", (400, 560), (250, 250, 250)); ImageDraw.Draw(colour).rectangle([20, 40, 380, 400], fill=(200, 60, 40))
     assert docclean.process(colour, "auto")[1]["mode"] == "shadow"
+    bluish = text_page(bg=250).convert("RGB")                                     # white paper under a blue phone cast
+    bluish = Image.fromarray((np.asarray(bluish) * [.78, .86, 1.0]).astype(np.uint8))
+    assert docclean.process(bluish, "auto")[1]["mode"] == "whiten"
 
     # punch holes and specks go, the text and an Arabic-sized dot stay; no colour when asked
     im = text_page(bg=250)

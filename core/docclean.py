@@ -29,6 +29,27 @@ def options(opts):
     return o
 
 
+def _sheet_quad(mask):
+    """4 corners for the biggest shape in a 0/255 mask. A loose sheet held in the hand has curled corners and wavy
+    sides, so the fit is looser than for an ID card: the 4 hull points farthest out (corner-wise) when a tidy
+    polygon fit gives more than 4, as long as they still cover most of the shape."""
+    cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not cnts:
+        return None
+    hull = cv2.convexHull(max(cnts, key=cv2.contourArea))
+    area = cv2.contourArea(hull)
+    for eps in (.02, .04, .06):
+        q = cv2.approxPolyDP(hull, eps * cv2.arcLength(hull, True), True)
+        if len(q) == 4:
+            break
+    else:
+        p = hull.reshape(-1, 2).astype(np.float32)
+        s, d = p.sum(axis=1), p[:, 0] - p[:, 1]
+        q = np.float32([p[s.argmin()], p[d.argmax()], p[s.argmax()], p[d.argmin()]])
+    q = q.reshape(4, 2).astype(np.float32)
+    return q if area > 0 and cv2.contourArea(q) >= .82 * area else None
+
+
 def find_paper(img):
     """The sheet's 4 corners (0-1 of the width/height) in a photo of a page on a table, or None for a flat scan.
     The u2netp cut-out model goes first (idcards.detect), then the edge search; a quad only counts as paper when
@@ -39,18 +60,16 @@ def find_paper(img):
     g = np.asarray(small.convert("L"))
     # fast: the cut-out model (0.3 s), else the brightest big shape (the sheet on a darker table, ~10 ms).
     # The slow edge search of the ID cards (~2 s) is not worth it here: a flat scan always ended there.
-    corners = idcards.ai_corners(small)
-    if corners is None:
+    q = None
+    mask = idcards.ai_mask(small)
+    if mask is not None:
+        q = _sheet_quad(mask)
+    if q is None:
         _, light = cv2.threshold(cv2.GaussianBlur(g, (9, 9), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        cnts, _ = cv2.findContours(light, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        if not cnts:
-            return None
-        hull = cv2.convexHull(max(cnts, key=cv2.contourArea))
-        q = cv2.approxPolyDP(hull, .02 * cv2.arcLength(hull, True), True)
-        if len(q) != 4 or cv2.contourArea(q) < .9 * cv2.contourArea(hull):
-            return None
-        corners = idcards.refine(small, q.reshape(4, 2).astype(np.float32))
-    q = np.float32(corners)
+        q = _sheet_quad(light)
+    if q is None:
+        return None
+    q = np.float32(idcards.refine(small, q))
     share = cv2.contourArea(q) / (w * h)
     if not .25 <= share <= .95:
         return None
@@ -103,7 +122,11 @@ def pick_mode(a):
     g = cv2.cvtColor(small, cv2.COLOR_RGB2GRAY)
     if np.median(g) < 90:
         return "invert"
-    hsv = cv2.cvtColor(small, cv2.COLOR_RGB2HSV)
+    # colour judged after the photo's overall cast is taken out (each channel's bright end set to white):
+    # a phone's blue/yellow tint on white paper is not a colour page, a big red area still is
+    top = np.percentile(small.reshape(-1, 3), 95, axis=0).clip(1, None)
+    flat = np.clip(small * (255 / top), 0, 255).astype(np.uint8)
+    hsv = cv2.cvtColor(flat, cv2.COLOR_RGB2HSV)
     if ((hsv[..., 1] > 70) & (hsv[..., 2] > 60)).mean() > .2:
         return "shadow"
     return "whiten"

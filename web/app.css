@@ -133,7 +133,7 @@ tr.grp-row td { padding: 6px 4px 2px; background: transparent !important; border
 [dir=ltr] .tab-count { background-image: linear-gradient(to right, rgba(89,59,254,.22) var(--p, 0%), transparent var(--p, 0%)); }
 /* the preview stays in the middle at every window width; a narrow window only starts the side panes smaller */
 @media (max-width: 1280px) {
-  .files-layout { grid-template-columns: var(--w-flist, 270px) minmax(220px, 1fr) var(--w-qp, 240px); gap: 12px; }
+  .files-layout { grid-template-columns: var(--w-flist, 300px) minmax(220px, 1fr) var(--w-qp, 240px); gap: 12px; }
 }
 .flist { position: sticky; top: 0; }
 .flist .table-wrap { max-height: calc(100vh - 330px); }
@@ -149,6 +149,22 @@ tr.grp-row td { padding: 6px 4px 2px; background: transparent !important; border
 .mob-url { font-size: 15px; padding: 6px 10px; background: var(--panel2); border-radius: 8px; user-select: all; }
 .mob-pin { font-size: 22px; letter-spacing: 4px; color: var(--accent); }
 .src-row { margin-bottom: 8px; flex-wrap: wrap; }
+/* Inbox panel: title row, work-list tabs across the panel, a small row of select-all + date + sort */
+.row.fl-head { gap: 4px; margin-bottom: 8px; flex-wrap: nowrap; }
+.fl-head .step-h { margin: 0; }
+.pst-seg { display: flex; width: 100%; margin-bottom: 8px; background: var(--bg); padding: 3px; border-radius: 10px; border: 0; }
+.pst-seg button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; border: 0 !important; border-radius: 7px; padding: 6px 2px; white-space: nowrap; background: transparent; }
+.pst-seg button.on { background: var(--panel); color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pst-seg { font-size: 13px; }
+.pst-seg .n { margin-inline-start: 3px; font-size: 11px; padding: 0 5px; border-radius: 99px; background: var(--line); color: var(--text); font-weight: 500; }
+.row.fl-tools { gap: 4px; margin-bottom: 6px; font-size: 13px; color: var(--dim); flex-wrap: nowrap; }
+.fl-tools .check { gap: 6px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fl-tools .grow { min-width: 0; }
+.mini-sel { width: auto; min-width: 0; max-width: 34%; flex-shrink: 1; padding: 3px 6px; font-size: 13px; border-color: transparent; background-color: transparent; color: var(--dim); cursor: pointer; }
+.mini-sel:hover, .mini-sel:focus { border-color: var(--line); color: var(--text); }
+.fl-sum { margin-top: 8px; }
+.flist #rows tr:not(.cur):not(:hover) td.acts .icon-btn { opacity: 0; }   /* the bin shows on the row under the mouse */
+.flist #rows tr td.acts .icon-btn:focus-visible { opacity: 1; }
 .src-row .chip small { margin-inline-start: 4px; }
 .clean-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0; }
 .clean-cmp figure { margin: 0; text-align: center; color: var(--dim); font-size: 13px; }
@@ -557,7 +573,7 @@ b, strong, h1, h2, h3, th, .btn, .chip.on { font-weight: 600; }
 :root[data-theme="glass"] .btn.primary { background: #fff; color: var(--on-accent); }
 /* narrower side panes; the preview in the middle gets the room */
 .files-layout { grid-template-columns: var(--w-flist, 300px) minmax(0, 1fr) var(--w-qp, 240px); gap: 12px; }
-@media (max-width: 1280px) { .files-layout { grid-template-columns: var(--w-flist, 260px) minmax(220px, 1fr) var(--w-qp, 224px); } }
+@media (max-width: 1280px) { .files-layout { grid-template-columns: var(--w-flist, 300px) minmax(220px, 1fr) var(--w-qp, 224px); } }
 /* file icons in their real look */
 .fi { width: 20px; height: 25px; flex: none; vertical-align: middle; margin-inline-end: 8px; }
 /* motion: only opacity/transform, runs once per view, nothing while idle */

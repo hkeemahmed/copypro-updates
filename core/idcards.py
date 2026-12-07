@@ -282,8 +282,8 @@ def _net(name):
     return _nets[name]
 
 
-def ai_corners(img):
-    """The card's corners from the u2netp cut-out model, snapped onto the real edges (refine); None if no clean card shape."""
+def ai_mask(img):
+    """The u2netp cut-out of the main object (0/255, the photo's size), or None without the model."""
     with _net_lock:
         net = _net("u2netp.onnx")
         if net is None:
@@ -295,7 +295,15 @@ def ai_corners(img):
         m = net.forward()[0, 0]
     m = (m - m.min()) / max(1e-6, float(m.max() - m.min()))
     h, w = a.shape[:2]
-    mask = cv2.resize((m > .5).astype(np.uint8) * 255, (w, h), interpolation=cv2.INTER_LINEAR)
+    return cv2.resize((m > .5).astype(np.uint8) * 255, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
+def ai_corners(img):
+    """The card's corners from the u2netp cut-out model, snapped onto the real edges (refine); None if no clean card shape."""
+    mask = ai_mask(img)
+    if mask is None:
+        return None
+    h, w = mask.shape
     cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not cnts:
         return None

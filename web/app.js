@@ -82,6 +82,7 @@ const I18N = {
   step_pick: ["اختر الملف", "Pick a file"], step_edit: ["راجع وعدّل", "Review and edit"], step_print: ["اطبع", "Print"],
   id_step_add: ["أضف البطاقات", "Add the cards"], id_step_crop: ["قص وحسّن", "Crop and enhance"], id_step_sheet: ["ورقة الطباعة", "Print sheet"],
   pst_work: ["قائمة الشغل", "Work list"], pst_all: ["كل الملفات", "All files"],
+  pst_s_work: ["الشغل", "To do"], pst_s_new: ["جديد", "New"], pst_s_done: ["مطبوع", "Printed"], pst_s_all: ["الكل", "All"],
   printed_today: ["انطبعت اليوم", "Printed today"], old_show: ["عرض {n} مطبوعة أقدم من يوم", "Show {n} printed over a day ago"], old_hide: ["إخفاء المطبوعة الأقدم", "Hide older printed"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
   set_autodel: ["حذف المطبوع تلقائياً", "Delete printed files"], set_autodel_d: ["الملف ينحذف بعد دقيقة من انتهاء طباعته، فقسم «انطبعت اليوم» يبقى فاضي والاستئناف بعد الانحشار ما يشتغل بعد الدقيقة", "A file is deleted a minute after it finishes printing, so «Printed today» stays empty and resuming after a jam stops working after that minute"],
   to_ids: ["نقل للهويات", "Move to ID cards"], to_ids_done: ["انتقلت لتبويب الهويات", "Moved to ID cards"],
@@ -1205,21 +1206,18 @@ function sourceCard(src) {
 function drawFileList() {
   $("#sub").innerHTML = `<div class="files-layout">
   <section class="card flist">
-    <h3 class="step-h">${stepH(1, "step_pick")}</h3>
-    <div class="toolbar">
-      <select id="when" class="grow" aria-label="${t("when_all")}" title="${t("when_all")}">${["all", "today", "yesterday", "week", "month"].map((k) =>
-        `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select>
-      <select id="sort" class="grow" aria-label="${t("sort_by")}" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
-        `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select>
-      <select id="pst" class="grow" aria-label="${t("pst_work")}" title="${t("pst_work")}">${["work", "new", "done", "all"].map((k) =>
-        `<option value="${k}" ${S.pst === k ? "selected" : ""}>${t("pst_" + k)}</option>`).join("")}</select>
+    <div class="row fl-head"><h3 class="step-h grow">${stepH(1, "step_pick")}</h3>
       <button class="icon-btn" id="viewTgl"></button>
-      <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button>
-    </div>
+      <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button></div>
+    <div class="seg pst-seg" id="pst" role="tablist" aria-label="${t("pst_work")}"></div>
     <div class="row src-row"><div class="chips" id="srcChips"></div></div>
-    <div id="daySum" class="small dim" style="margin-bottom:6px"></div>
-    <div class="table-wrap"><table><thead><tr><th style="width:30px"><input type="checkbox" id="tickAll"></th><th></th>
-      <th>${t("col_file")}</th><th></th></tr></thead>
+    <div class="row fl-tools">
+      <label class="check" title="${t("select_all")}"><input type="checkbox" id="tickAll">${t("select_all")}</label><span class="grow"></span>
+      <select id="when" class="mini-sel" aria-label="${t("when_all")}" title="${t("when_all")}">${["all", "today", "yesterday", "week", "month"].map((k) =>
+        `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select>
+      <select id="sort" class="mini-sel" aria-label="${t("sort_by")}" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
+        `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select></div>
+    <div class="table-wrap" title="${t("sel_hint")}"><table><colgroup><col style="width:30px"><col style="width:18px"><col><col style="width:40px"></colgroup>
       <tbody id="rows"></tbody></table></div>
     <div class="sel-bar" role="toolbar" aria-label="${t("sel_bar")}">
       <span id="selInfo" class="hidden"></span>
@@ -1229,7 +1227,7 @@ function drawFileList() {
       <button class="hidden danger" id="delSel">${mi("delete")}</button>
       <button class="hidden" id="selNone" aria-label="${t("sel_none")}" title="${t("sel_none")}">✕</button>
     </div>
-    <div class="hint">${t("sel_hint")}</div>
+    <div id="daySum" class="small dim fl-sum"></div>
   </section>
   <section id="viewer" class="viewer-pane"></section>
   <aside id="qprint" class="card qprint" aria-label="${t("qp_title")}"></aside></div>`;
@@ -1248,7 +1246,7 @@ function drawFileList() {
     drawRows();
   };
   $("#when").onchange = (e) => { S.when = e.target.value; drawRows(); };
-  $("#pst").onchange = (e) => { S.pst = e.target.value; S.ticked = []; drawRows(); };
+  $("#pst").onclick = (e) => { const b = e.target.closest("[data-pst]"); if (b) { S.pst = b.dataset.pst; S.ticked = []; drawRows(); } };
   $("#srcChips").onclick = (e) => { const b = e.target.closest("[data-src]"); if (b) { S.src = b.dataset.src; S.ticked = []; drawRows(); } };
   $("#selNone").onclick = () => { S.ticked = []; drawRows(); };
   $("#tickAll").onchange = (e) => { S.ticked = e.target.checked ? filtered().map((f) => f.id) : []; drawRows(); };
@@ -1277,11 +1275,21 @@ function drawFileList() {
   drawRows();
   drawViewer();
   drawQuickPrint();
-  resizable($(".flist"), { prop: "--w-flist", edge: "end", min: 220, max: 620, keep: () => $("#viewer") });
+  resizable($(".flist"), { prop: "--w-flist", edge: "end", min: 300, max: 620, keep: () => $("#viewer") });   // 300: the work tabs fit whole
 }
 // source tabs in the Files list; «الحاسبة» = files added on this PC (drag/drop, import, open-with) and tool results
 const SRC_TABS = { all: null, mobile: ["mobile"], telegram: ["telegram"], whatsapp: ["whatsapp"], pc: ["manual", "tool"] };
+// work-list tabs: what is still to print / new / printed / everything, with counts in the chosen source
+function drawPstTabs() {
+  const box = $("#pst");
+  if (!box) return;
+  const src = SRC_TABS[S.src], mine = S.inbox.filter((f) => !src || src.includes(f.source));
+  const n = { new: mine.filter(isNew).length, done: mine.filter((f) => f.printed > 0).length };
+  box.innerHTML = ["work", "new", "done", "all"].map((k) => `<button role="tab" data-pst="${k}" class="${S.pst === k ? "on" : ""}"
+    aria-selected="${S.pst === k}" title="${t("pst_" + k)}">${t("pst_s_" + k)}${k in n ? `<small class="n">${fmtNum(n[k])}</small>` : ""}</button>`).join("");
+}
 function drawSrcChips() {
+  drawPstTabs();
   const box = $("#srcChips");
   if (!box) return;
   if (!SRC_TABS[S.src] && S.src !== "all") S.src = "all";
@@ -1367,9 +1375,7 @@ function drawRows() {
     return cardsMode ? `<div class="fg-wrap">${btn}</div>` : `<tr class="grp-row"><td colspan="4">${btn}</td></tr>`;
   };
   if (cards) {
-    const allOn = list.length > 0 && list.every((f) => S.ticked.includes(f.id));
-    rows.innerHTML = list.length ? `<tr><td colspan="4"><label class="check fall"><input type="checkbox" id="tickAllCards" ${allOn ? "checked" : ""}>${t("select_all")}</label>
-      <div class="fcards">${list.map((f) => {
+    rows.innerHTML = list.length ? `<tr><td colspan="4"><div class="fcards">${list.map((f) => {
       const n = S.ticked.indexOf(f.id);
       return head(f, true) + (() => {
       return `<div class="fcard ${f.id === S.current ? "cur" : ""}" data-id="${f.id}">
@@ -1382,14 +1388,13 @@ function drawRows() {
       })();
     }).join("")}</div></td></tr>` : `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
     loadCardThumbs(rows);
-    $("#tickAllCards")?.addEventListener("change", (e) => { S.ticked = e.target.checked ? list.map((f) => f.id) : []; drawRows(); });
   } else rows.innerHTML = list.map((f, i) => {
     const n = S.ticked.indexOf(f.id);
     const sep = S.pst === "work" && !isNew(f) && (i === 0 || isNew(list[i - 1])) ? `<tr class="sep-row"><td colspan="4">${t("printed_today")}</td></tr>` : "";
     return sep + head(f, false) + `<tr data-id="${f.id}" class="${f.id === S.current ? "cur" : ""}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
-        <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
+        <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")} · ${fmtSize(f.size)}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
   const old = S.pst === "work" ? S.inbox.filter(isOld).length : 0;
