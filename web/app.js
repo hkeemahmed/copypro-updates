@@ -210,6 +210,8 @@ const I18N = {
   clean_auto: ["ذكي (تلقائي)", "Smart (auto)"],
   clean_auto_d: ["الذكاء الاصطناعي يختار لكل صفحة: الصفحة السوداء تنعكس، الملوّنة يروح ظلها وتبقى ألوانها، والباقي يتبيّض.", "AI picks per page: dark pages are inverted, colour pages lose their shadow and keep colours, the rest is whitened."],
   clean_used: ["اختار: {m}", "Picked: {m}"],
+  clean_omnifix: ["تحسين خارق", "Omnifix"],
+  clean_omnifix_d: ["تحسين كامل بنقرة واحدة: يكتشف الورقة ويقصّها، يعدّل الميلان، يبيّض الخلفية ويزيل الظل والبقع، ويقوّي الكتابة الباهتة.", "One-tap full clean-up: finds and crops the sheet, straightens tilt, whitens the paper, removes shadows and specks, and darkens faint text."],
   clean_this: ["هذه الصفحة", "This page"], clean_next: ["تطبيق وانتقل للتالية", "Apply and next"],
   clean_page: ["صفحة {i} من {n}", "Page {i} of {n}"], clean_prev_p: ["الصفحة السابقة", "Previous page"], clean_next_p: ["الصفحة التالية", "Next page"],
   clean_ai: ["الذكاء الاصطناعي", "AI"], clean_fix: ["تحسين", "Improve"], clean_cut: ["القص", "Crop"],
@@ -2146,7 +2148,8 @@ function openClean(f, sel, edited) {
   const bg = document.createElement("div");
   bg.className = "modal-bg";
   bg.innerHTML = `<div class="modal wide clean-dlg"><div class="row"><h3 class="grow" style="margin:0">${mi("brush")} ${t("clean_t")} — ${esc(f.name)}</h3><button class="icon-btn" data-x>✕</button></div>
-    <div class="row" style="gap:10px;flex-wrap:wrap"><div class="seg" id="clMode">${CLEAN_MODES.map((m) => `<button data-m="${m}">${t("clean_" + m)}</button>`).join("")}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="omnifix-btn" id="clOmni" title="${esc(t("clean_omnifix_d"))}">⚡ ${t("clean_omnifix")} ★</button>
+      <div class="seg" id="clMode">${CLEAN_MODES.map((m) => `<button data-m="${m}">${t("clean_" + m)}</button>`).join("")}</div>
       <span class="dim" id="clUsed"></span></div>
     <p class="hint" id="clHint"></p>
     <div class="clean-body"><div>
@@ -2202,6 +2205,7 @@ function openClean(f, sel, edited) {
   const show = async () => {
     $$("#clMode button", bg).forEach((b) => b.classList.toggle("on", b.dataset.m === o.mode));
     $$("#clCrop button", bg).forEach((b) => b.classList.toggle("on", b.dataset.c === o.crop));
+    $("#clOmni", bg).classList.toggle("on", o.mode === "auto" && o.crop === "auto" && o.deskew && o.despeckle && o.bold && o.keep_color && o.holes);
     $("#clHint", bg).textContent = t("clean_" + o.mode + "_d");
     $("#clPage", bg).textContent = t("clean_page", { i: page + 1, n });
     $("#clPrev", bg).disabled = page === 0; $("#clNext", bg).disabled = page >= n - 1;
@@ -2235,6 +2239,14 @@ function openClean(f, sel, edited) {
     };
   }));
   $("#clResetQ", bg).onclick = () => { if (o.same) delete quads.all; else delete quads[page]; show(); };
+  const syncControls = () => {   // reflect o into the checkboxes and the strength slider (show() only syncs the segments)
+    $$("[data-o]", bg).forEach((c) => (c.checked = !!o[c.dataset.o]));
+    $("#clStr", bg).value = o.strength; $("#clStrV", bg).textContent = o.strength;
+  };
+  $("#clOmni", bg).onclick = () => {   // «تحسين خارق»: one tap turns on the full auto clean-up, then preview
+    Object.assign(o, { mode: "auto", crop: "auto", deskew: true, despeckle: true, bold: true, keep_color: true, holes: true, strength: 3 });
+    syncControls(); remember(); show();
+  };
   $("#clMode", bg).onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) { o.mode = b.dataset.m; remember(); show(); } };
   $("#clCrop", bg).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { o.crop = b.dataset.c; remember(); show(); } };
   $$("[data-o]", bg).forEach((c) => (c.onchange = () => { o[c.dataset.o] = c.checked; remember(); show(); }));
