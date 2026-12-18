@@ -611,7 +611,7 @@ html.resizing iframe, html.resizing img { pointer-events: none; }
 .tab-count { margin-inline-start: 4px; }
 /* soft type */
 b, strong, h1, h2, h3, th, .btn, .chip.on { font-weight: 600; }
-.btn.primary, :root:not([data-theme="glass"]) .btn.primary { background: linear-gradient(135deg, var(--accent), var(--fill2)); border-color: transparent; color: #fff;
+.btn.primary, :root:not([data-theme="glass"]) .btn.primary { background: linear-gradient(135deg, var(--fill), color-mix(in srgb, var(--fill) 78%, #000)); border-color: transparent; color: #fff;
   box-shadow: 0 4px 14px rgba(37,99,235,.25); }
 :root[data-theme="glass"] .btn.primary { background: #fff; color: var(--on-accent); }
 /* narrower side panes; the preview in the middle gets the room */
@@ -665,7 +665,7 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 .fcard:focus-within .fdel { opacity: 1; }
 /* white text needs --fill, not --accent: the dark theme's accent is too light for it */
 .side .tabs button.on { background: var(--fill); }
-.btn.primary, :root:not([data-theme="glass"]) .btn.primary { background: linear-gradient(135deg, var(--fill), var(--fill2)); }
+.btn.primary, :root:not([data-theme="glass"]) .btn.primary { background: linear-gradient(135deg, var(--fill), color-mix(in srgb, var(--fill) 78%, #000)); }
 .chip.on small { color: inherit; }
 [data-theme="glass"] :is(.side .tabs button.on, .side .tabs button.on .ti, .side .tabs button.on .tab-count, .statusbar .sb-update, .fgroup.on .fg-ava) { color: var(--on-accent); }
 .badge:empty { display: none; }
