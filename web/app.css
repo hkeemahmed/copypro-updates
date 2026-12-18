@@ -649,6 +649,11 @@ b, strong, h1, h2, h3, th, .btn, .chip.on { font-weight: 600; }
 :root { font-synthesis: none; color-scheme: light; accent-color: var(--accent); scrollbar-color: color-mix(in srgb, var(--dim) 45%, transparent) transparent; }
 :root[data-theme="dark"] { color-scheme: dark; }
 * { scrollbar-width: thin; }
+/* slim, rounded scrollbars that use theme colours (WebView2/Chromium) */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dim) 36%, transparent); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--dim) 56%, transparent); background-clip: padding-box; }
 ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 input { caret-color: var(--accent); }
 input::placeholder { color: var(--dim); opacity: 1; }
