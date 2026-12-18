@@ -1503,11 +1503,12 @@ async function drawQuickPrint() {
       `<option value="${esc(p.name)}" ${p.name === fm.printer ? "selected" : ""}>${esc(printerLabel(p.name))} · ${t("state_" + p.state)}</option>`).join("")}</select></label>
     <div class="field"><span>${t("color")}</span>${seg("qc", t("c_mono"), t("c_color"), fm.color)}</div>
     <div class="field"><span>${t("duplex")}</span>${seg("qd", t("qp_one"), t("qp_two"), fm.duplex !== "none")}</div>
-    <div class="field"><span>${t("copies")}</span><div class="qp-num">
-      <button type="button" class="btn sm ghost" id="qpMinus" aria-label="${t("qp_less")}">−</button>
-      <input type="number" id="qpCopies" min="1" max="999" value="${fm.copies}" aria-label="${t("copies")}">
-      <button type="button" class="btn sm ghost" id="qpPlus" aria-label="${t("qp_more")}">+</button></div></div>
-    <button type="button" class="btn sm ghost qp-adv" id="qpAdv" aria-haspopup="dialog">${mi("settings")} ${t("qp_adv")}</button>
+    <div class="qp-row2 qp-row-copies">
+      <div class="field"><span>${t("copies")}</span><div class="qp-num">
+        <button type="button" class="btn sm ghost" id="qpMinus" aria-label="${t("qp_less")}">−</button>
+        <input type="number" id="qpCopies" min="1" max="999" value="${fm.copies}" aria-label="${t("copies")}">
+        <button type="button" class="btn sm ghost" id="qpPlus" aria-label="${t("qp_more")}">+</button></div></div>
+      <button type="button" class="btn sm ghost qp-adv" id="qpAdv" aria-haspopup="dialog" title="${t("qp_adv")}" aria-label="${t("qp_adv")}">${mi("settings")}</button></div>
     <div class="qp-sum"><div class="row small dim"><span id="qpSheets"></span><span class="grow"></span><span id="qpUnit"></span></div>
       <label class="qp-total"><b>${t("qp_total")}</b>
         <input type="text" id="qpPrice" inputmode="numeric" autocomplete="off" aria-label="${t("qp_price_label")}" title="${t("qp_price_hint")}">

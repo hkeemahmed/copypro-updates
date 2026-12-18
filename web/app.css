@@ -110,6 +110,13 @@ body { background: var(--bg); color: var(--text); font: 14px/1.6 "Cairo", "Segoe
 .qp-num input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .qp-num .btn { min-width: 36px; }
 .qp-adv { align-self: flex-start; color: var(--dim); padding-inline: 0; }
+/* copies stepper takes the row; the advanced gear sits beside it as a compact square (tooltip labels it) */
+.qp-row2 { display: flex; gap: 8px; align-items: flex-end; }
+.qp-row2 > .field { flex: 1; min-width: 0; }
+.qp-row-copies .qp-adv { flex: 0 0 40px; width: 40px; align-self: auto; min-height: 34px; margin: 0; padding: 0; justify-content: center;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--dim); }
+.qp-row-copies .qp-adv .mi { font-size: 16px; margin: 0; }
+.qp-row-copies .qp-adv:hover:not(:disabled) { background: var(--hover); border-color: var(--line2); color: var(--text); }
 .qp-sum { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; }
 .qp-total { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .qp-total b { flex: 1; }
