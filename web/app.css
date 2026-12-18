@@ -678,7 +678,8 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 /* 2.12 workflow: numbered steps, «جديد / طُبع» status, the Inbox counter */
 .step-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; }
 .step-n { flex: none; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
-  font-size: 12.5px; background: var(--accent2); color: var(--accent); }
+  font-size: 12.5px; font-weight: 700; background: var(--accent2); color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent); }
 .flist .fn { grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
 .flist .fn small { grid-column: 1 / -1; }
 .badge.pst { padding: 1px 7px; font-size: 11px; }
@@ -724,7 +725,7 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 .flist.ist-1 #rows tr[data-id] td:last-child { border-start-end-radius: 10px; border-end-end-radius: 10px; }
 .flist.ist-1 #rows tr[data-id]:hover td, .flist.ist-5 #rows tr[data-id]:hover td { background: var(--hover); }
 .flist.ist-1 #rows tr.cur td, .flist.ist-5 #rows tr.cur td { background: var(--accent2); border-color: var(--accent); }
-.flist.ist-1 .fl-head { background: var(--fill); color: #fff; border-radius: 12px; padding: 8px 10px; }
+.flist.ist-1 .fl-head { background: linear-gradient(135deg, var(--fill), #1d4ed8); color: #fff; border-radius: 12px; padding: 9px 12px; box-shadow: 0 4px 12px -5px rgba(37,99,235,.5); }
 .flist.ist-1 .fl-head .icon-btn { color: #fff; }
 .flist.ist-1 .fl-head .step-n { background: rgba(255,255,255,.22); color: #fff; }
 .flist.ist-5 #rows tr[data-id] td:first-child { border-start-start-radius: 999px; border-end-start-radius: 999px; padding-inline-start: 10px; }
