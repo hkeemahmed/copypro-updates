@@ -80,6 +80,7 @@ const I18N = {
   // files
   sub_files: ["الملفات", "Files"], sub_log: ["سجل الاستلام", "Received log"], sub_print: ["الطباعة والطابور", "Printing and queue"],
   step_pick: ["اختر الملف", "Pick a file"], step_edit: ["راجع وعدّل", "Review and edit"], step_print: ["اطبع", "Print"],
+  fl_hide: ["طيّ قائمة الملفات", "Collapse file list"], fl_show: ["إظهار قائمة الملفات", "Show file list"],
   id_step_add: ["أضف البطاقات", "Add the cards"], id_step_crop: ["قص وحسّن", "Crop and enhance"], id_step_sheet: ["ورقة الطباعة", "Print sheet"],
   pst_work: ["قائمة الشغل", "Work list"], pst_all: ["كل الملفات", "All files"],
   pst_s_work: ["الشغل", "To do"], pst_s_new: ["جديد", "New"], pst_s_done: ["مطبوع", "Printed"], pst_s_all: ["الكل", "All"],
@@ -171,8 +172,8 @@ const I18N = {
   qp_price_reset: ["رجوع للسعر المحسوب", "Back to the computed price"],
   qp_unit_face: ["الوجه بـ {p}", "{p} a side"], qp_unit_sheet: ["الورقة بـ {p}", "{p} a sheet"],
   grp_meta: ["{src} · {n} ملفات · {time}", "{src} · {n} files · {time}"], grp_meta_n: ["{n} ملفات · {time}", "{n} files · {time}"], grp_pick: ["تحديد الكل", "Pick all"], grp_unpick: ["إلغاء", "Unpick"],
-  wiz_title: ["أهلاً بك في CopyPro", "Welcome to CopyPro"], wiz_s1: ["١. اسم المحل", "1. Shop name"],
-  wiz_s2: ["٢. أسعار الطباعة", "2. Print prices"], wiz_s3: ["٣. الطابعة الأساسية", "3. Main printer"],
+  wiz_title: ["أهلاً بك في CopyPro", "Welcome to CopyPro"], wiz_s1: ["1. اسم المحل", "1. Shop name"],
+  wiz_s2: ["2. أسعار الطباعة", "2. Print prices"], wiz_s3: ["3. الطابعة الأساسية", "3. Main printer"],
   wiz_name: ["اسم المحل", "Shop name"], wiz_name_ph: ["مثلاً: مكتب الهمام للاستنساخ", "e.g. Al-Hammam Copy Shop"],
   wiz_name_hint: ["يظهر تحت اسم البرنامج. تقدر تتركه فارغ.", "Shown under the app name. You can leave it empty."],
   wiz_mono1: ["أسود · وجه واحد (للوجه)", "B&W · one side (per side)"], wiz_mono2: ["أسود · وجهين (للورقة)", "B&W · two sides (per sheet)"],
@@ -210,6 +211,8 @@ const I18N = {
   clean_auto: ["ذكي (تلقائي)", "Smart (auto)"],
   clean_auto_d: ["الذكاء الاصطناعي يختار لكل صفحة: الصفحة السوداء تنعكس، الملوّنة يروح ظلها وتبقى ألوانها، والباقي يتبيّض.", "AI picks per page: dark pages are inverted, colour pages lose their shadow and keep colours, the rest is whitened."],
   clean_used: ["اختار: {m}", "Picked: {m}"],
+  clean_omnifix: ["تحسين خارق", "Omnifix"],
+  clean_omnifix_d: ["تحسين كامل بنقرة واحدة: يكتشف الورقة ويقصّها، يعدّل الميلان، يبيّض الخلفية ويزيل الظل والبقع، ويقوّي الكتابة الباهتة.", "One-tap full clean-up: finds and crops the sheet, straightens tilt, whitens the paper, removes shadows and specks, and darkens faint text."],
   clean_this: ["هذه الصفحة", "This page"], clean_next: ["تطبيق وانتقل للتالية", "Apply and next"],
   clean_page: ["صفحة {i} من {n}", "Page {i} of {n}"], clean_prev_p: ["الصفحة السابقة", "Previous page"], clean_next_p: ["الصفحة التالية", "Next page"],
   clean_ai: ["الذكاء الاصطناعي", "AI"], clean_fix: ["تحسين", "Improve"], clean_cut: ["القص", "Crop"],
@@ -428,12 +431,14 @@ const confirmBox = (html, okLabel = t("confirm"), danger = true) =>
 const MI = { home: "E80F", folder: "E8B7", print: "E749", chart: "E9D2", upload: "E898", phone: "E8EA", settings: "E713",
   doc: "E8A5", page: "E7C3", check: "E73E", list: "EA37", grid: "F0E2", tiles: "ECA5", delete: "E74D", save: "E74E", idcard: "E779",
   copy: "E8C8", paste: "E77F", add: "E710", zoomin: "E8A3", zoomout: "E71F",
-  view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D", history: "E81C" };
+  view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D", history: "E81C",
+  inbox: "E896", log: "E81C", import: "E8E5" };
 // 3D icons: Microsoft Fluent Emoji 3D (MIT), stored in web/icons so they work offline.
 // Small controls (arrows, close, more, view toggles) keep the font glyph: a 3D picture there is noise.
-const MI3 = new Set(["home", "folder", "print", "chart", "upload", "phone", "settings", "doc", "page", "check", "delete", "save",
-  "idcard", "copy", "add", "zoomin", "zoomout", "view", "send", "chat", "calc", "brush", "mail", "pause", "play", "rename",
-  "rotate", "undo", "tools", "history", "inbox", "log", "import"]);
+// Sidebar nav + top-level action icons stay flat monochrome glyphs (enterprise look); richer 3D icons remain inside content panels.
+const MI3 = new Set(["home", "folder", "print", "chart", "upload", "doc", "page", "check", "delete", "save",
+  "copy", "add", "zoomin", "zoomout", "view", "send", "chat", "calc", "brush", "mail", "pause", "play", "rename",
+  "rotate", "undo", "tools", "history"]);
 const mi = (name) => MI3.has(name) ? `<img class="mi mi3" src="icons/${name}.png" alt="" aria-hidden="true">`
   : `<span class="mi" aria-hidden="true">&#x${MI[name]};</span>`;
 // a dropdown under a button: items are {icon, label, fn, danger, off} or "-" for a divider line
@@ -542,7 +547,7 @@ function drawNewCount() {
   c.title = t("new_n", { n });
   tab.appendChild(c);
 }
-const stepH = (n, key) => `<span class="step-n" aria-hidden="true">${LANG === "ar" ? "١٢٣"[n - 1] : n}</span>${t(key)}`;
+const stepH = (n, key) => `<span class="step-n" aria-hidden="true">${n}</span>${t(key)}`;
 // switching tabs reuses a list fetched in the last 15 s (asking Windows for printers each time was the slow part)
 let printersAt = 0;
 async function loadPrinters(force = false) {
@@ -1224,12 +1229,15 @@ function sourceCard(src) {
       <small class="dim">${t("received_n", { n })}</small></div></div>`;
 }
 function drawFileList() {
-  $("#sub").innerHTML = `<div class="files-layout">
+  let flCol = false; try { flCol = localStorage.getItem("copypro.flcol") === "1"; } catch (_) { /* private mode */ }
+  $("#sub").innerHTML = `<div class="files-layout${flCol ? " flist-off" : ""}">
   <section class="card flist ist-${istNow()}">
     <div class="row fl-head"><h3 class="step-h grow">${stepH(1, "step_pick")}</h3>
+      <button class="icon-btn" id="flHide" title="${t(flCol ? "fl_show" : "fl_hide")}" aria-label="${t(flCol ? "fl_show" : "fl_hide")}">»</button>
       <button class="icon-btn" id="viewTgl"></button>
       <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button></div>
     <div class="seg pst-seg" id="pst" role="tablist" aria-label="${t("pst_work")}"></div>
+    <div class="fl-filters">
     <div class="row src-row"><div class="chips" id="srcChips"></div></div>
     <div class="row fl-tools">
       <label class="check" title="${t("select_all")}"><input type="checkbox" id="tickAll">${t("select_all")}</label><span class="grow"></span>
@@ -1237,6 +1245,7 @@ function drawFileList() {
         `<option value="${k}" ${S.when === k ? "selected" : ""}>${t("when_" + k)}</option>`).join("")}</select>
       <select id="sort" class="mini-sel" aria-label="${t("sort_by")}" title="${t("sort_by")}">${["new", "old", "name", "size", "pages", "source"].map((k) =>
         `<option value="${k}" ${S.sort === k ? "selected" : ""}>${t("sort_" + k)}</option>`).join("")}</select></div>
+    </div>
     <div class="table-wrap" title="${t("sel_hint")}"><table><colgroup><col style="width:30px"><col style="width:18px"><col><col style="width:40px"></colgroup>
       <tbody id="rows"></tbody></table></div>
     <div class="sel-bar" role="toolbar" aria-label="${t("sel_bar")}">
@@ -1264,6 +1273,13 @@ function drawFileList() {
     S.fview = S.fview === "cards" ? "list" : "cards";
     try { localStorage.setItem("copypro.fview", S.fview); } catch (_) { /* private mode */ }
     drawRows();
+  };
+  $("#flHide").onclick = () => {
+    const on = !$(".files-layout").classList.contains("flist-off");
+    $(".files-layout").classList.toggle("flist-off", on);
+    const b = $("#flHide"), lbl = t(on ? "fl_show" : "fl_hide");
+    b.title = lbl; b.setAttribute("aria-label", lbl);
+    try { localStorage.setItem("copypro.flcol", on ? "1" : "0"); } catch (_) { /* private mode */ }
   };
   $("#when").onchange = (e) => { S.when = e.target.value; drawRows(); };
   $("#pst").onclick = (e) => { const b = e.target.closest("[data-pst]"); if (b) { S.pst = b.dataset.pst; S.ticked = []; drawRows(); } };
@@ -1487,11 +1503,12 @@ async function drawQuickPrint() {
       `<option value="${esc(p.name)}" ${p.name === fm.printer ? "selected" : ""}>${esc(printerLabel(p.name))} · ${t("state_" + p.state)}</option>`).join("")}</select></label>
     <div class="field"><span>${t("color")}</span>${seg("qc", t("c_mono"), t("c_color"), fm.color)}</div>
     <div class="field"><span>${t("duplex")}</span>${seg("qd", t("qp_one"), t("qp_two"), fm.duplex !== "none")}</div>
-    <div class="field"><span>${t("copies")}</span><div class="qp-num">
-      <button type="button" class="btn sm ghost" id="qpMinus" aria-label="${t("qp_less")}">−</button>
-      <input type="number" id="qpCopies" min="1" max="999" value="${fm.copies}" aria-label="${t("copies")}">
-      <button type="button" class="btn sm ghost" id="qpPlus" aria-label="${t("qp_more")}">+</button></div></div>
-    <button type="button" class="btn sm ghost qp-adv" id="qpAdv" aria-haspopup="dialog">${mi("settings")} ${t("qp_adv")}</button>
+    <div class="qp-row2 qp-row-copies">
+      <div class="field"><span>${t("copies")}</span><div class="qp-num">
+        <button type="button" class="btn sm ghost" id="qpMinus" aria-label="${t("qp_less")}">−</button>
+        <input type="number" id="qpCopies" min="1" max="999" value="${fm.copies}" aria-label="${t("copies")}">
+        <button type="button" class="btn sm ghost" id="qpPlus" aria-label="${t("qp_more")}">+</button></div></div>
+      <button type="button" class="btn sm ghost qp-adv" id="qpAdv" aria-haspopup="dialog" title="${t("qp_adv")}" aria-label="${t("qp_adv")}">${mi("settings")}</button></div>
     <div class="qp-sum"><div class="row small dim"><span id="qpSheets"></span><span class="grow"></span><span id="qpUnit"></span></div>
       <label class="qp-total"><b>${t("qp_total")}</b>
         <input type="text" id="qpPrice" inputmode="numeric" autocomplete="off" aria-label="${t("qp_price_label")}" title="${t("qp_price_hint")}">
@@ -2146,7 +2163,8 @@ function openClean(f, sel, edited) {
   const bg = document.createElement("div");
   bg.className = "modal-bg";
   bg.innerHTML = `<div class="modal wide clean-dlg"><div class="row"><h3 class="grow" style="margin:0">${mi("brush")} ${t("clean_t")} — ${esc(f.name)}</h3><button class="icon-btn" data-x>✕</button></div>
-    <div class="row" style="gap:10px;flex-wrap:wrap"><div class="seg" id="clMode">${CLEAN_MODES.map((m) => `<button data-m="${m}">${t("clean_" + m)}</button>`).join("")}</div>
+    <div class="row" style="gap:10px;flex-wrap:wrap"><button class="omnifix-btn" id="clOmni" title="${esc(t("clean_omnifix_d"))}">⚡ ${t("clean_omnifix")}</button>
+      <div class="seg" id="clMode">${CLEAN_MODES.map((m) => `<button data-m="${m}">${t("clean_" + m)}</button>`).join("")}</div>
       <span class="dim" id="clUsed"></span></div>
     <p class="hint" id="clHint"></p>
     <div class="clean-body"><div>
@@ -2202,6 +2220,7 @@ function openClean(f, sel, edited) {
   const show = async () => {
     $$("#clMode button", bg).forEach((b) => b.classList.toggle("on", b.dataset.m === o.mode));
     $$("#clCrop button", bg).forEach((b) => b.classList.toggle("on", b.dataset.c === o.crop));
+    $("#clOmni", bg).classList.toggle("on", o.mode === "auto" && o.crop === "auto" && o.deskew && o.despeckle && o.bold && o.keep_color && o.holes);
     $("#clHint", bg).textContent = t("clean_" + o.mode + "_d");
     $("#clPage", bg).textContent = t("clean_page", { i: page + 1, n });
     $("#clPrev", bg).disabled = page === 0; $("#clNext", bg).disabled = page >= n - 1;
@@ -2235,6 +2254,14 @@ function openClean(f, sel, edited) {
     };
   }));
   $("#clResetQ", bg).onclick = () => { if (o.same) delete quads.all; else delete quads[page]; show(); };
+  const syncControls = () => {   // reflect o into the checkboxes and the strength slider (show() only syncs the segments)
+    $$("[data-o]", bg).forEach((c) => (c.checked = !!o[c.dataset.o]));
+    $("#clStr", bg).value = o.strength; $("#clStrV", bg).textContent = o.strength;
+  };
+  $("#clOmni", bg).onclick = () => {   // «تحسين خارق»: one tap turns on the full auto clean-up, then preview
+    Object.assign(o, { mode: "auto", crop: "auto", deskew: true, despeckle: true, bold: true, keep_color: true, holes: true, strength: 3 });
+    syncControls(); remember(); show();
+  };
   $("#clMode", bg).onclick = (e) => { const b = e.target.closest("[data-m]"); if (b) { o.mode = b.dataset.m; remember(); show(); } };
   $("#clCrop", bg).onclick = (e) => { const b = e.target.closest("[data-c]"); if (b) { o.crop = b.dataset.c; remember(); show(); } };
   $$("[data-o]", bg).forEach((c) => (c.onchange = () => { o[c.dataset.o] = c.checked; remember(); show(); }));
