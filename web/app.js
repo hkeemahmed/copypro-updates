@@ -6,7 +6,9 @@ const I18N = {
   tagline: ["نظام مكتب الاستنساخ", "Copy-shop system"],
   tab_dashboard: ["لوحة التحكم", "Dashboard"], tab_files: ["الوارد", "Inbox"],
   tab_viewer: ["المستعرض", "Viewer"], tab_print: ["السجل", "Log"], tab_log: ["السجل", "Log"],
-  tab_ids: ["الهويات", "ID cards"], mm: ["ملم", "mm"],
+  tab_ids: ["الهويات", "ID cards"], tab_mobile: ["الموبايل", "Phone"], mm: ["ملم", "mm"],
+  mob_count: ["{n} ملف من الموبايل", "{n} from phone"], mob_empty: ["ما وصل شي من الموبايل بعد. ملفات رابط الزبون واستقبال الموبايل تظهر هنا.", "Nothing from a phone yet. Customer-link and phone uploads land here."],
+  mob_move_hint: ["انقر الملف ليظهر خيار النقل", "Tap a file to move it"],
   id_kind: ["نوع المستمسك", "Document type"], idk_unified: ["البطاقة الموحدة", "National ID card"], idk_passport: ["جواز السفر", "Passport"],
   idk_residence: ["بطاقة السكن", "Residence card"], idk_ration: ["البطاقة التموينية", "Ration card"],
   id_import: ["استيراد صور", "Import photos"], id_sizes: ["المقاسات", "Sizes"], id_gray: ["أبيض وأسود", "Black & white"],
@@ -87,6 +89,7 @@ const I18N = {
   printed_today: ["انطبعت اليوم", "Printed today"], old_show: ["عرض {n} مطبوعة أقدم من يوم", "Show {n} printed over a day ago"], old_hide: ["إخفاء المطبوعة الأقدم", "Hide older printed"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
   set_autodel: ["حذف المطبوع تلقائياً", "Delete printed files"], set_autodel_d: ["الملف ينحذف بعد دقيقة من انتهاء طباعته، فقسم «انطبعت اليوم» يبقى فاضي والاستئناف بعد الانحشار ما يشتغل بعد الدقيقة", "A file is deleted a minute after it finishes printing, so «Printed today» stays empty and resuming after a jam stops working after that minute"],
   to_ids: ["نقل للهويات", "Move to ID cards"], to_ids_done: ["انتقلت لتبويب الهويات", "Moved to ID cards"],
+  to_inbox: ["نقل للوارد", "Move to Inbox"], to_inbox_done: ["انتقلت للوارد", "Moved to Inbox"],
   st_new: ["جديد", "New"], st_printed: ["طُبع", "Printed"], new_n: ["{n} ملف ما انطبع بعد", "{n} file(s) not printed yet"],
   drop_title: ["اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose"],
   supported: ["PDF، صور (JPG, PNG, TIFF, BMP, WEBP, GIF)، Word, Excel, PowerPoint, ODT, RTF, TXT, CSV", "PDF, images, Word, Excel, PowerPoint, ODT, RTF, TXT, CSV"],
@@ -480,7 +483,7 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  const TAB_IC = { files: "inbox", ids: "idcard", print: "log" };
+  const TAB_IC = { files: "inbox", mobile: "phone", ids: "idcard", print: "log" };
   $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
@@ -492,6 +495,7 @@ function applyLang() {
   updateSimBadge();
   drawStatus();   // the tab labels were just rewritten: put the Print tab's counter back
   drawNewCount();
+  drawMobCount();
 }
 function updateSimBadge() {
   const on = S.noPrinters || S.settings.simulate;
@@ -520,17 +524,20 @@ function goPrint() { S.psub = "print"; go("print"); }
 async function render() {
   try {
     if (S.tab === "files") { await loadFiles(); viewFiles(); }
+    else if (S.tab === "mobile") { await loadFiles(); viewMobile(); }
     else if (S.tab === "ids") await viewIds();
     else await viewPrint();
   } catch (e) { fail(e); }
 }
 async function loadFiles() {
   S.files = await api("files");
-  S.inbox = S.files.filter((f) => f.area !== "ids");
+  S.inbox = S.files.filter((f) => !f.area);         // «الوارد»: files with no home (not ids, not mobile)
+  S.mobile = S.files.filter((f) => f.area === "mobile");   // «الموبايل»: everything that arrived from a phone
   const ids = new Set(S.inbox.map((f) => f.id));
   S.ticked = S.ticked.filter((i) => ids.has(i));
   if (!ids.has(S.current)) S.current = S.inbox[0]?.id ?? null;
   drawNewCount();
+  drawMobCount();
 }
 // printed: null = not printed yet, 0 = from before 2.12 (unknown, shown as neither), else when
 const isNew = (f) => f.printed == null;
@@ -545,6 +552,18 @@ function drawNewCount() {
   c.className = "tab-count new";
   c.textContent = fmtNum(n);
   c.title = t("new_n", { n });
+  tab.appendChild(c);
+}
+// the Phone tab's counter: how many files from a phone are still waiting to be sorted
+function drawMobCount() {
+  const tab = $('#tabs button[data-tab="mobile"]');
+  if (!tab) return;
+  tab.querySelector(".tab-count")?.remove();
+  const n = (S.mobile || []).length;
+  if (!n) return;
+  const c = document.createElement("span");
+  c.className = "tab-count new";
+  c.textContent = fmtNum(n);
   tab.appendChild(c);
 }
 const stepH = (n, key) => `<span class="step-n" aria-hidden="true">${n}</span>${t(key)}`;
@@ -1881,6 +1900,51 @@ async function moveToIds(id) {   // send an inbox photo straight to «الهوي
   try { await api("set_area", [id], "ids"); toast(t("to_ids_done"), "ok"); await loadFiles(); drawRows(); drawViewer(); }
   catch (e) { fail(e); }
 }
+
+// ---------------------------------------------------------------- «الموبايل» tab
+// Everything that arrives from a phone (customer link + phone capture) waits here;
+// the shop taps a file and picks where it goes.
+function mobCard(f) {
+  const thumb = (f.kind === "image" || f.kind === "pdf") ? `<img data-th="${f.id}" alt="">` : fileIcon(f);
+  return `<div class="fcard mob-card" data-id="${f.id}" data-src="${f.source}" tabindex="0" role="button" aria-label="${esc(f.name)}">
+    <div class="fthumb">${thumb}</div>
+    <div class="fcap" title="${esc(f.name)}">${esc(f.name)}</div>
+    <div class="fmeta"><span><i class="sdot s-${f.source}"></i>${f.sender ? esc(f.sender) : srcLabel(f.source)}</span>
+      <span>${f.pages} ${t("pages")} · ${fmtShort(f.created)}</span></div></div>`;
+}
+function viewMobile() {
+  const files = S.mobile || [];
+  V.innerHTML = `<section class="mob-pane">
+    <header class="mob-head">
+      <h2>${mi("phone")} <span>${t("tab_mobile")}</span></h2>
+      <small class="dim">${files.length ? `${t("mob_count", { n: fmtNum(files.length) })} · ${t("mob_move_hint")}` : ""}</small>
+    </header>
+    <div class="table-wrap mob-wrap">${files.length
+      ? `<div class="fcards">${files.map(mobCard).join("")}</div>`
+      : `<div class="mob-empty"><span class="mob-empty-ic">${mi("phone")}</span><p>${t("mob_empty")}</p></div>`}</div></section>`;
+  loadCardThumbs(V);
+  $$(".mob-card[data-id]", V).forEach((c) => {
+    const open = () => openMobMenu(c, +c.dataset.id);
+    c.onclick = open;
+    c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+  });
+}
+function openMobMenu(anchor, id) {
+  const f = fileById(id);
+  if (!f) return;
+  popMenu(anchor, [
+    { icon: "inbox", label: t("to_inbox"), fn: () => moveFromMobile(id, null, "to_inbox_done") },
+    ...(f.kind === "image" ? [{ icon: "idcard", label: t("to_ids"), fn: () => moveFromMobile(id, "ids", "to_ids_done") }] : []),
+    "-",
+    { icon: "delete", danger: true, label: t("delete"), fn: async () => {
+        if (!(await confirmBox(t("sel_delete_q", { n: 1 }), t("delete")))) return;
+        try { await api("delete_files", [id]); toast(t("del_done", { n: 1 }), "ok"); await loadFiles(); viewMobile(); } catch (e) { fail(e); }
+    } },
+  ]);
+}
+async function moveFromMobile(id, area, doneKey) {
+  try { await api("set_area", [id], area); toast(t(doneKey), "ok"); await loadFiles(); viewMobile(); } catch (e) { fail(e); }
+}
 async function onRowClick(e) {
   const tr = e.target.closest("[data-id]");
   if (!tr) return;
@@ -2839,20 +2903,11 @@ async function pollLoop() {
     S.seq = r.seq;
     let refresh = false;
     for (const ev of r.events) {
-      if (ev.kind === "imported" && ev.source === "mobile") {   // from a phone: sound, name, open it in the viewer
+      if (ev.kind === "imported" && ev.source === "mobile") {   // from a phone: it waits in the «الموبايل» tab; chime + notify, don't steal the current tab
         ding();
-        const fromLink = !!ev.file.sender;   // customer upload link carries a named sender; the shop's own QR capture does not
-        if (!fromLink && S.tab === "ids" && ev.file.kind === "image") {   // shooting cards with the shop phone: straight into «الهويات»
-          try { await api("set_area", [ev.file.id], "ids"); } catch (e) { fail(e); }
-          toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok");
-          await viewIds();
-          continue;
-        }
-        const show = () => { S.current = ev.file.id; S.tab === "files" ? (drawRows(), drawViewer()) : go("files"); };
-        await loadFiles();
-        // link uploads stay in «الوارد» (move them to «الهويات» later with the row button); open straight away only where nothing is being set up
-        if (S.tab === "print" || (fromLink && S.tab === "ids")) toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok", { label: t("view"), fn: show }, 9000);
-        else { toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok", null, 6000); show(); }
+        await loadFiles();   // refreshes S.mobile and the tab counter
+        toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok", { label: t("tab_mobile"), fn: () => go("mobile") }, 7000);
+        if (S.tab === "mobile") viewMobile();
       } else if (ev.kind === "imported" && ev.source !== "manual" && ev.source !== "tool") {
         toast(t("new_from", { src: srcLabel(ev.source), name: esc(ev.file.name) }), "ok", { label: t("view"), fn: () => { S.current = ev.file.id; go("viewer"); } });
         refresh = true;
