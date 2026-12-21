@@ -114,19 +114,20 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if owner.locked(ip):
             return self._reject(429, {"ok": False, "error": "locked"})
-        if path.startswith("/s/") and path.endswith("/upload"):     # customer upload from the QR page
-            token = path[3:-len("/upload")].strip("/")
+        if path.startswith("/s/") and path.rsplit("/", 1)[-1] in ("upload", "detect", "crop"):   # customer QR page
+            token, action = path[3:].rsplit("/", 1)
+            token = token.strip("/")
             if not owner.drop_ok(token):
                 owner.failed(ip)
                 return self._reject(404, {"ok": False, "error": "drop_off"})
             if length > DROP_MAX_BODY:
                 return self._reject(413, {"ok": False, "error": "file_too_big"})
-            if not owner.drop_allowed(ip):
+            if action != "detect" and not owner.drop_allowed(ip):   # detect saves nothing: no rate limit
                 return self._reject(429, {"ok": False, "error": "too_many"})
             body = self._body(owner, length)
             if body is None:
                 return self._reject(503, {"ok": False, "error": "busy"})
-            return self._drop(owner, body)
+            return self._drop(owner, action, body)
         if not owner.store.settings().get("mobile"):
             return self._reject(404, {"ok": False, "error": "internal", "detail": "off"})
         if not hmac.compare_digest(self.headers.get("X-Pin", "").encode(), owner.pin().encode()):
@@ -150,14 +151,24 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(400, {"ok": False, "error": "internal", "detail": "bad request"})
         self._json(200, res)
 
-    def _drop(self, owner, body):
-        """A customer's file: {name, customer, b64}. Link, size and rate were checked before the body was read."""
+    def _drop(self, owner, action, body):
+        """A customer request. upload {name,customer,b64}; detect {b64,corners?}; crop {name,customer,b64,corners,kind,enhance}.
+        Link, size and rate were checked before the body was read."""
         try:
             d = json.loads(body or b"{}")
-            name, customer, b64 = str(d["name"])[:120], str(d.get("customer", ""))[:40].strip(), str(d["b64"])
+            if not isinstance(d, dict):
+                raise ValueError
+            if action == "detect":
+                res = owner.api.drop_detect(str(d["b64"]), d.get("corners"))
+            elif action == "crop":
+                res = owner.api.drop_crop(str(d["name"])[:120], str(d.get("customer", ""))[:40].strip(),
+                                          str(d["b64"]), d.get("corners"), str(d.get("kind", "unified")),
+                                          str(d.get("enhance", "light")))
+            else:
+                res = owner.api.drop_upload(str(d["name"])[:120], str(d.get("customer", ""))[:40].strip(), str(d["b64"]))
         except (ValueError, KeyError, TypeError):
             return self._json(400, {"ok": False, "error": "internal", "detail": "bad request"})
-        self._json(200, owner.api.drop_upload(name, customer, b64))
+        self._json(200, res)
 
 
 class MobileServer:

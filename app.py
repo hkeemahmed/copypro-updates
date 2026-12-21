@@ -189,6 +189,65 @@ class Api:
         except ValueError:
             return {"ok": False, "error": "invalid_file"}
 
+    @staticmethod
+    def _drop_image(b64):
+        """A customer photo (base64) as an upright RGB PIL image, or None if unreadable."""
+        from PIL import Image, ImageOps
+        try:
+            im = Image.open(io.BytesIO(base64.b64decode(b64)))
+            return ImageOps.exif_transpose(im).convert("RGB")
+        except Exception:
+            return None
+
+    def drop_detect(self, b64, corners=None):
+        """Customer crop page: find the document's 4 corners (or snap the dragged ones onto the real edges).
+        Called by core/mobile.py only — read-only, saves nothing. Corners are in full-image pixels."""
+        from core import idcards
+        img = self._drop_image(b64)
+        if img is None:
+            return {"ok": False, "error": "invalid_image"}
+        if corners is None:
+            found, sure = idcards.detect(img)
+            res = {"corners": found or idcards.default_corners(img), "sure": bool(sure), "found": found is not None}
+        else:
+            if len(corners) != 4:
+                return {"ok": False, "error": "bad_value"}
+            res = {"corners": idcards.refine(img, corners), "sure": False, "found": True}
+        res.update({"ok": True, "src": self._jpeg_url(img, 1100), "w": img.width, "h": img.height})
+        return res
+
+    def drop_crop(self, name, customer, b64, corners, kind="unified", enhance="light"):
+        """Customer crop page: straighten the document at the 4 corners, clean it up, and send it to the shop.
+        Called by core/mobile.py only. kind picks the true size (id_sizes); enhance is the clean-up mode."""
+        from core import idcards
+        img = self._drop_image(b64)
+        if img is None:
+            return {"ok": False, "error": "invalid_image"}
+        if not isinstance(corners, list) or len(corners) != 4:
+            return {"ok": False, "error": "bad_value"}
+        sizes = self._store.settings()["id_sizes"]
+        if kind not in sizes:
+            kind = "unified"
+        if enhance not in idcards.ENHANCE:
+            enhance = "light"
+        try:
+            w, h, _ = sizes[kind]
+            card = idcards.enhance(idcards.warp(img, [[float(x), float(y)] for x, y in corners], w, h), enhance)
+            buf = io.BytesIO()
+            card.save(buf, "PNG", compress_level=3)
+        except Exception:
+            return {"ok": False, "error": "invalid_image"}
+        base = (str(name).rsplit(".", 1)[0] or "مستمسك")[:100]
+        try:
+            r = self._store.import_bytes(base + ".png", buf.getvalue(), source="mobile", sender=customer or "زبون")
+            if r["status"] == "dup":
+                self._store.emit("imported", file={**r["dup_of"], "sender": customer or r["dup_of"].get("sender")}, source="mobile")
+            return {"ok": True, "status": r["status"]}
+        except AppError as e:
+            return {"ok": False, "error": e.code}
+        except ValueError:
+            return {"ok": False, "error": "invalid_file"}
+
     @api_call
     def drop_info(self):
         info = self._mobile.drop_info()
