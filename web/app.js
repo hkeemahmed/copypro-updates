@@ -1421,7 +1421,8 @@ function drawRows() {
       return `<div class="fcard ${f.id === S.current ? "cur" : ""} ${isNew(f) ? "st-new" : "st-done"}" data-id="${f.id}" data-src="${f.source}">
         <div class="fthumb"><img data-th="${f.id}" alt="">
           <label class="fpick"><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}>${n >= 0 ? `<b>${n + 1}</b>` : ""}</label>
-          <button class="icon-btn danger fdel" data-act="del" title="${t("delete")}">${mi("delete")}</button></div>
+          <button class="icon-btn danger fdel" data-act="del" title="${t("delete")}">${mi("delete")}</button>
+          ${f.kind === "image" ? `<button class="icon-btn ftoids" data-act="toids" title="${t("to_ids")}" aria-label="${t("to_ids")}">${mi("idcard")}</button>` : ""}</div>
         <div class="fcap" title="${esc(f.name)}">${esc(f.name)}</div>
         <div class="fmeta"><span><i class="sdot s-${f.source}"></i>${f.sender && f.source === "mobile" ? esc(f.sender) : srcLabel(f.source)}</span>
           <span>${f.pages} ${t("pages")}</span>${pstBadge(f)}</div></div>`;
@@ -1435,7 +1436,7 @@ function drawRows() {
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
         <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")} · ${fmtSize(f.size)}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
-      <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
+      <td class="acts">${f.kind === "image" ? `<button class="icon-btn" data-act="toids" title="${t("to_ids")}" aria-label="${t("to_ids")}">${mi("idcard")}</button>` : ""}<button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
   if (ist === 7 && !cards && list.length) rows.insertAdjacentHTML("afterbegin", ["new", "done"].map((k) =>
     `<tr class="ist7-h ${k}"><td colspan="4">${t("ist_" + k)} <small>${fmtNum(list.filter((f) => isNew(f) === (k === "new")).length)}</small></td></tr>`).join(""));
@@ -1876,6 +1877,10 @@ function loadCardThumbs(root) {
     if (key && THUMBS.has(key)) img.src = THUMBS.get(key); else thumbObs.observe(img);
   });
 }
+async function moveToIds(id) {   // send an inbox photo straight to «الهويات» for cropping
+  try { await api("set_area", [id], "ids"); toast(t("to_ids_done"), "ok"); await loadFiles(); drawRows(); drawViewer(); }
+  catch (e) { fail(e); }
+}
 async function onRowClick(e) {
   const tr = e.target.closest("[data-id]");
   if (!tr) return;
@@ -1893,6 +1898,7 @@ async function onRowClick(e) {
     return;
   }
   if (act === "del") return deleteFile(id);
+  if (act === "toids") return moveToIds(id);
   if (S.current === id) return;
   S.current = id;   // plain click: show this file in the viewer beside the list
   $$("#rows [data-id]").forEach((r) => r.classList.toggle("cur", +r.dataset.id === id));
