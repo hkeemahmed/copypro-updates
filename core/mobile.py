@@ -21,7 +21,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 MAX_BODY = 150 * 1024 * 1024      # base64 upload of a ~110 MB file
 MAX_FAILS, LOCK_SECONDS = 8, 60   # wrong PINs from one address before it is locked out for a while
 DROP_PER_MINUTE = 30              # customer uploads per phone per minute
-DROP_MAX_BODY = 85 * 1024 * 1024  # base64 of the 60 MB limit the customer page states
+DROP_MAX_BODY = 480 * 1024 * 1024  # base64 of a ~350 MB file; the customer page states "any size"
 UPLOAD_SLOTS = 3                  # request bodies read at the same time (each can be large)
 DROP_OFF_PAGE = """<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopyPro</title><body style="font-family:Tahoma,sans-serif;text-align:center;padding:60px 20px;color:#334">

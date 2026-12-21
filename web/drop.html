@@ -10,15 +10,27 @@
 @font-face { font-family: "ZainPC"; src: url("/fonts/ZainPC.ttf") format("truetype"); font-display: swap; }
 :root { --bg: #f3f5f8; --panel: #fff; --line: #e1e6ec; --text: #17202b; --dim: #667386; --accent: #14788c; --accent2: #e3f2f5;
   --ok: #1f8a4c; --ok-bg: #e4f5ea; --err: #c0362c; --err-bg: #fde8e6; color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root { --bg: #0f1420; --panel: #171e2c; --line: #2a3447; --text: #e7ecf3; --dim: #93a0b4;
-  --accent: #3cb6cc; --accent2: #173540; --ok: #4cc07a; --ok-bg: #163324; --err: #ff7468; --err-bg: #3d1a18; color-scheme: dark; } }
+/* dark palette: used when the device is dark (and the user hasn't forced light), or when the user picks night */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0f1420; --panel: #171e2c; --line: #2a3447;
+  --text: #e7ecf3; --dim: #93a0b4; --accent: #3cb6cc; --accent2: #173540; --ok: #4cc07a; --ok-bg: #163324;
+  --err: #ff7468; --err-bg: #3d1a18; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg: #0f1420; --panel: #171e2c; --line: #2a3447; --text: #e7ecf3; --dim: #93a0b4;
+  --accent: #3cb6cc; --accent2: #173540; --ok: #4cc07a; --ok-bg: #163324; --err: #ff7468; --err-bg: #3d1a18; color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "ZainPC", Tahoma, sans-serif; }
 main { max-width: 520px; margin: 0 auto; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
-header { text-align: center; margin: 8px 0 18px; }
+header { text-align: center; margin: 8px 0 18px; position: relative; }
 header img { width: 64px; height: 64px; border-radius: 16px; }
 h1 { font-size: 22px; margin: 8px 0 2px; }
 .dim { color: var(--dim); font-size: 14px; }
+#themeBtn { position: absolute; inset-inline-end: 0; top: 0; width: 42px; height: 42px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; }
+.sec-title { font-size: 13px; font-weight: 700; color: var(--dim); margin: 0 2px 8px; }
+.hero { border: 2px solid var(--accent); background: var(--accent2); }
+.hero .pick-id { margin-top: 0; min-height: 76px; font-size: 17px; background: var(--panel); }
+.hero .pick-id span { font-size: 30px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
 label.name span { display: block; font-size: 14px; color: var(--dim); margin-bottom: 6px; font-weight: 700; }
 input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font: inherit; color: inherit; background: var(--bg); }
@@ -69,22 +81,34 @@ input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line);
 </head>
 <body>
 <main>
-  <header><img src="/icon.png" alt=""><h1>إرسال ملفات للطباعة</h1><p class="dim">ملفاتك توصل لحاسبة المحل مباشرة</p></header>
+  <header>
+    <button id="themeBtn" type="button" aria-label="تبديل الوضع الليلي">🌙</button>
+    <img src="/icon.png" alt=""><h1>إرسال ملفات للطباعة</h1>
+    <p class="dim">ملفاتك توصل لحاسبة المحل مباشرة</p>
+  </header>
+
   <section class="card">
     <label class="name"><span>اسمك (حتى يعرف المحل ملفاتك)</span><input type="text" id="who" maxlength="40" autocomplete="name" placeholder="مثلاً: أحمد"></label>
   </section>
+
+  <p class="sec-title">قص مستمسك</p>
+  <section class="card hero">
+    <label class="pick-id"><span>🪪</span> صوّر هوية / تموينية / جواز
+      <input type="file" id="idcam" accept="image/*" capture="environment"></label>
+    <p class="dim" style="margin:10px 2px 0; text-align:center">يُقصّ ويُصحّح ميلانه ويُحسّن وضوحه تلقائياً قبل ما يوصل المحل</p>
+  </section>
+
+  <p class="sec-title">إرسال ملفات</p>
   <section class="card">
     <div class="pick">
       <label><span>📷</span>تصوير ورقة<input type="file" id="cam" accept="image/*" capture="environment"></label>
       <label><span>📎</span>اختيار ملفات<input type="file" id="files" multiple
         accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,.doc,.docx,.rtf,.odt,.txt,.xls,.xlsx,.csv,.ods,.ppt,.pptx,.pps,.ppsx,.odp,image/*,application/pdf"></label>
     </div>
-    <p class="dim" style="margin:10px 0 0">PDF، صور، Word، Excel، PowerPoint — حتى 60 MB للملف</p>
-    <label class="pick-id"><span>🪪</span> قص مستمسك (هوية / تموينية / جواز)
-      <input type="file" id="idcam" accept="image/*" capture="environment"></label>
-    <p class="dim" style="margin:8px 0 0">صوّر المستمسك، والبرنامج يقصّه ويصحّح الميلان ويحسّن الوضوح تلقائياً</p>
+    <p class="dim" style="margin:10px 0 0">PDF، صور، Word، Excel، PowerPoint — أي حجم</p>
     <div id="prog" class="hidden"><p id="progTxt" class="dim" style="margin:12px 0 0"></p><div class="bar"><i id="progBar"></i></div></div>
   </section>
+
   <p id="msg" class="msg hidden"></p>
   <section class="card hidden" id="sentBox"><ul class="done" id="sent"></ul></section>
 </main>
@@ -127,7 +151,24 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const ERR = { drop_off: "الرابط غير فعّال. اطلب الرمز الجديد من المحل", too_many: "أرسلت ملفات كثيرة بسرعة، انتظر دقيقة",
   file_too_big: "الملف كبير جداً", unsupported_type: "نوع الملف غير مدعوم", invalid_pdf: "الملف تالف", invalid_image: "الصورة تالفة",
   invalid_file: "الملف تالف", office_failed: "تعذّر قراءة الملف", net: "انقطع الاتصال. تأكد أنك على واي فاي المحل" };
-const MAX = 60 * 1024 * 1024;
+const MAX = 350 * 1024 * 1024;   // practical cap so a stray huge file fails with a clear message, not a timeout
+// day / night theme: no choice = follow the device; a tap forces light or dark and is remembered
+(function initTheme() {
+  const root = document.documentElement, btn = () => document.getElementById("themeBtn");
+  const apply = (t) => { if (t) root.setAttribute("data-theme", t); else root.removeAttribute("data-theme");
+    const dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    const b = btn(); if (b) b.textContent = dark ? "☀️" : "🌙"; };
+  let saved; try { saved = localStorage.getItem("theme"); } catch (_) {}
+  apply(saved);
+  addEventListener("DOMContentLoaded", () => {
+    apply(saved);
+    btn().onclick = () => {
+      const dark = (root.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+      const next = dark ? "light" : "dark";
+      apply(next); try { localStorage.setItem("theme", next); } catch (_) {}
+    };
+  });
+})();
 try { $("#who").value = localStorage.getItem("who") || ""; } catch (_) {}
 $("#who").addEventListener("change", () => { try { localStorage.setItem("who", $("#who").value.trim()); } catch (_) {} });
 const say = (text, ok) => { const m = $("#msg"); m.textContent = text; m.className = "msg " + (ok ? "ok" : "err"); };
