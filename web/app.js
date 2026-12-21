@@ -2841,7 +2841,8 @@ async function pollLoop() {
     for (const ev of r.events) {
       if (ev.kind === "imported" && ev.source === "mobile") {   // from a phone: sound, name, open it in the viewer
         ding();
-        if (S.tab === "ids" && ev.file.kind === "image") {   // shooting cards with the phone: straight into «الهويات»
+        const fromLink = !!ev.file.sender;   // customer upload link carries a named sender; the shop's own QR capture does not
+        if (!fromLink && S.tab === "ids" && ev.file.kind === "image") {   // shooting cards with the shop phone: straight into «الهويات»
           try { await api("set_area", [ev.file.id], "ids"); } catch (e) { fail(e); }
           toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok");
           await viewIds();
@@ -2849,8 +2850,8 @@ async function pollLoop() {
         }
         const show = () => { S.current = ev.file.id; S.tab === "files" ? (drawRows(), drawViewer()) : go("files"); };
         await loadFiles();
-        // open it straight away only where nothing is being set up; on the print tab just offer it
-        if (S.tab === "print") toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok", { label: t("view"), fn: show }, 9000);
+        // link uploads stay in «الوارد» (move them to «الهويات» later with the row button); open straight away only where nothing is being set up
+        if (S.tab === "print" || (fromLink && S.tab === "ids")) toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok", { label: t("view"), fn: show }, 9000);
         else { toast(t("drop_got", { who: esc(ev.file.sender || t("src_mobile")), name: esc(ev.file.name) }), "ok", null, 6000); show(); }
       } else if (ev.kind === "imported" && ev.source !== "manual" && ev.source !== "tool") {
         toast(t("new_from", { src: srcLabel(ev.source), name: esc(ev.file.name) }), "ok", { label: t("view"), fn: () => { S.current = ev.file.id; go("viewer"); } });
