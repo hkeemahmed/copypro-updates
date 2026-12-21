@@ -93,9 +93,11 @@ input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line);
 
   <p class="sec-title">قص مستمسك</p>
   <section class="card hero">
-    <label class="pick-id"><span>🪪</span> صوّر هوية / تموينية / جواز
-      <input type="file" id="idcam" accept="image/*" capture="environment"></label>
-    <p class="dim" style="margin:10px 2px 0; text-align:center">يُقصّ ويُصحّح ميلانه ويُحسّن وضوحه تلقائياً قبل ما يوصل المحل</p>
+    <div class="pick">
+      <label><span>📷</span>تصوير مستمسك<input type="file" id="idcam" accept="image/*" capture="environment"></label>
+      <label><span>🖼️</span>من المعرض<input type="file" id="idgal" accept="image/*"></label>
+    </div>
+    <p class="dim" style="margin:10px 2px 0; text-align:center">هوية / تموينية / جواز — يُقصّ ويُصحّح ميلانه ويُحسّن وضوحه تلقائياً قبل ما يوصل المحل</p>
   </section>
 
   <p class="sec-title">إرسال ملفات</p>
@@ -287,7 +289,7 @@ $("#cropSend").onclick = async () => {
     <span class="dim">${res.ok ? "وصل مقصوص" : esc(ERR[res.error] || res.error)}</span></li>`);
   say(res.ok ? "✓ وصل المستمسك مقصوصاً للمحل" : (ERR[res.error] || res.error), res.ok);
 };
-$("#idcam").onchange = (e) => { startCrop(e.target.files[0]); e.target.value = ""; };
+for (const id of ["idcam", "idgal"]) $("#" + id).onchange = (e) => { startCrop(e.target.files[0]); e.target.value = ""; };
 </script>
 </body>
 </html>
