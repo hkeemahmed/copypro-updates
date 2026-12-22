@@ -10,10 +10,22 @@ import winreg
 from collections import OrderedDict
 from pathlib import Path
 
-import pymupdf
 from PIL import Image, ImageFilter, ImageMath, ImageOps, ImageSequence
 
 from .errors import AppError
+
+
+# PyMuPDF costs ~2.7 s to import, but the app window needs nothing from it until
+# the first thumbnail, import or print. This proxy defers that load off startup:
+# every `pymupdf.X` here imports the real module on first attribute access.
+class _LazyPyMuPDF:
+    _mod = None
+    def __getattr__(self, name):
+        if _LazyPyMuPDF._mod is None:
+            import pymupdf as _real
+            _LazyPyMuPDF._mod = _real
+        return getattr(_LazyPyMuPDF._mod, name)
+pymupdf = _LazyPyMuPDF()
 
 MM = 72 / 25.4
 A4 = (595.28, 841.89)

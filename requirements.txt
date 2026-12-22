@@ -4,5 +4,5 @@ pystray>=0.19
 Pillow>=10
 pywin32>=306
 segno>=1.6
-opencv-python-headless>=4.8
+opencv-python-headless>=4.8,<5
 pillow-heif>=0.18
