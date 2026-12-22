@@ -5,8 +5,8 @@
 const I18N = {
   tagline: ["نظام مكتب الاستنساخ", "Copy-shop system"],
   tab_dashboard: ["لوحة التحكم", "Dashboard"], tab_files: ["الوارد", "Inbox"],
-  tab_viewer: ["المستعرض", "Viewer"], tab_print: ["السجل", "Log"], tab_log: ["السجل", "Log"],
-  tab_ids: ["الهويات", "ID cards"], tab_mobile: ["الموبايل", "Phone"], mm: ["ملم", "mm"],
+  tab_viewer: ["المستعرض", "Viewer"], tab_print: ["الطباعة", "Print"], tab_log: ["السجل", "Log"],
+  tab_mobile: ["الموبايل", "Phone"], mm: ["ملم", "mm"],
   mob_count: ["{n} ملف من الموبايل", "{n} from phone"], mob_empty: ["ما وصل شي من الموبايل بعد. ملفات رابط الزبون واستقبال الموبايل تظهر هنا.", "Nothing from a phone yet. Customer-link and phone uploads land here."],
   mob_move_hint: ["انقر الملف ليظهر خيار النقل", "Tap a file to move it"],
   id_kind: ["نوع المستمسك", "Document type"], idk_unified: ["البطاقة الموحدة", "National ID card"], idk_passport: ["جواز السفر", "Passport"],
@@ -88,7 +88,6 @@ const I18N = {
   pst_s_work: ["الشغل", "To do"], pst_s_new: ["جديد", "New"], pst_s_done: ["مطبوع", "Printed"], pst_s_all: ["الكل", "All"],
   printed_today: ["انطبعت اليوم", "Printed today"], old_show: ["عرض {n} مطبوعة أقدم من يوم", "Show {n} printed over a day ago"], old_hide: ["إخفاء المطبوعة الأقدم", "Hide older printed"], pst_new: ["غير المطبوعة", "Not printed"], pst_done: ["المطبوعة", "Printed"],
   set_autodel: ["حذف المطبوع تلقائياً", "Delete printed files"], set_autodel_d: ["الملف ينحذف بعد دقيقة من انتهاء طباعته، فقسم «انطبعت اليوم» يبقى فاضي والاستئناف بعد الانحشار ما يشتغل بعد الدقيقة", "A file is deleted a minute after it finishes printing, so «Printed today» stays empty and resuming after a jam stops working after that minute"],
-  to_ids: ["نقل للهويات", "Move to ID cards"], to_ids_done: ["انتقلت لتبويب الهويات", "Moved to ID cards"],
   to_inbox: ["نقل للوارد", "Move to Inbox"], to_inbox_done: ["انتقلت للوارد", "Moved to Inbox"],
   st_new: ["جديد", "New"], st_printed: ["طُبع", "Printed"], new_n: ["{n} ملف ما انطبع بعد", "{n} file(s) not printed yet"],
   drop_title: ["اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose"],
@@ -483,7 +482,7 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  const TAB_IC = { files: "inbox", mobile: "phone", ids: "idcard", print: "log" };
+  const TAB_IC = { files: "inbox", mobile: "phone", print: "log" };
   $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
@@ -514,7 +513,6 @@ async function saveSetting(changes, quiet = true) {
 // ---------------------------------------------------------------- navigation
 function go(tab) {
   if (tab === "viewer") tab = "files";   // the viewer lives inside the Files tab
-  if (tab !== "print") idRestoreForm();   // the IDs sheet's true-size settings are not for the next customer
   S.tab = tab;
 
   $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
@@ -525,13 +523,12 @@ async function render() {
   try {
     if (S.tab === "files") { await loadFiles(); viewFiles(); }
     else if (S.tab === "mobile") { await loadFiles(); viewMobile(); }
-    else if (S.tab === "ids") await viewIds();
     else await viewPrint();
   } catch (e) { fail(e); }
 }
 async function loadFiles() {
   S.files = await api("files");
-  S.inbox = S.files.filter((f) => !f.area);         // «الوارد»: files with no home (not ids, not mobile)
+  S.inbox = S.files.filter((f) => f.area !== "mobile");    // «الوارد»: everything except phone arrivals (old ID-tab files fall back here)
   S.mobile = S.files.filter((f) => f.area === "mobile");   // «الموبايل»: everything that arrived from a phone
   const ids = new Set(S.inbox.map((f) => f.id));
   S.ticked = S.ticked.filter((i) => ids.has(i));
@@ -588,442 +585,8 @@ function fileIcon(f) {
 // ================================================================ TAB: IDs on A4 («الهويات»)
 // Phone photos of ID cards -> cut out and straightened in Python (core/idcards.py) -> placed at true size on A4.
 // The template fills itself; dragging a card on the preview is an optional override.
-const ID_KINDS = ["unified", "passport", "residence", "ration"];
 const FORM0 = { what: "current", printer: null, paper: "A4", orientation: "auto", color: false, duplex: "none",
   range: "all", range_text: "", copies: 1, collate: true, scale: "auto", separator: false };
-S.ids = { kind: "unified", gray: false, cards: [], pages: null, moved: false, split: false, clip: null, ghost: [] };
-const idSides = (kind) => S.settings.id_sizes[kind][2];
-const idOpt = (v, label, sel) => `<option value="${v}" ${sel === v ? "selected" : ""}>${label}</option>`;
-
-async function viewIds() {
-  await loadFiles();
-  const I = S.ids;
-  const imgs = S.files.filter((f) => f.area === "ids" && f.kind === "image").slice(0, 40);
-  const has = I.cards.length > 0;
-  V.innerHTML = `
-  <section class="card ids-top">
-    <label class="field"><span>${t("id_kind")}</span><select id="idKind">${ID_KINDS.map((k) => idOpt(k, t("idk_" + k), I.kind)).join("")}</select></label>
-    <button class="btn" id="idImport">${mi("upload")} ${t("id_import")}</button>
-    <button class="btn" id="idSizes">${t("id_sizes")}</button>
-    <label class="chk"><input type="checkbox" id="idGray" ${I.gray ? "checked" : ""}> ${t("id_gray")}</label>
-    <label class="field"><span>${t("id_front_at")}</span><select id="idFront">${idOpt("right", t("id_right"), S.settings.id_front)}${idOpt("left", t("id_left"), S.settings.id_front)}</select></label>
-    <label class="chk"><input type="checkbox" id="idCut" ${S.settings.id_cut_lines ? "checked" : ""}> ${t("id_cut")}</label>
-    <label class="chk" title="${t("id_split_print")}"><input type="checkbox" id="idSplit" ${I.split ? "checked" : ""}> ${t("id_split")}</label>
-    <span class="grow"></span>
-    <button class="btn" id="idClear" ${has ? "" : "disabled"}>${t("id_clear")}</button>
-    <button class="btn" id="idPdf" ${has ? "" : "disabled"}>PDF</button>
-    <button class="btn" id="idJpg" ${has ? "" : "disabled"} title="${t("id_jpg_hint")}">JPG</button>
-    <button class="btn primary" id="idPrint" ${has ? "" : "disabled"}>${mi("print")} ${t("print")}</button>
-  </section>
-  <div class="ids-grid">
-    <section class="card"><h3 class="step-h">${stepH(1, "id_step_add")}</h3><p class="dim">${t("id_photos_hint")}</p>
-      <div class="id-pick">${imgs.map((f) => `<div class="id-ph-w"><button class="id-ph" data-fid="${f.id}" title="${esc(f.name)}"><img data-thumb="${f.id}" alt=""><small>${esc(f.name)}</small></button>
-          <button class="id-ph-del" data-del="${f.id}" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></div>`).join("")
-        || `<div class="empty">${t("id_no_photos")}</div>`}</div></section>
-    <section class="card"><h3 class="step-h">${stepH(2, "id_step_crop")}</h3><div id="idRows"></div></section>
-    <section class="card"><div class="row"><h3 class="grow step-h">${stepH(3, "id_step_sheet")}</h3>
-      <button class="btn sm" id="idAddPage" ${has ? "" : "disabled"}>${mi("add")} ${t("id_add_page")}</button>
-      <button class="btn sm" id="idReset" ${I.moved ? "" : "disabled"}>${t("id_reset")}</button></div>
-      <div id="idPages" class="id-pages"></div></section>
-  </div>`;
-  for (const img of $$("[data-thumb]")) api("page_img", +img.dataset.thumb, 0, 160).then((u) => (img.src = u)).catch(() => {});
-  $("#idKind").onchange = (e) => (I.kind = e.target.value);
-  $("#idGray").onchange = (e) => (I.gray = e.target.checked);
-  // saved settings, so the shop's choice stays for the next customer
-  $("#idFront").onchange = async (e) => {
-    try { S.settings = await api("save_settings", { id_front: e.target.value }); } catch (err) { return fail(err); }
-    I.pages = null; I.moved = false;
-    if ($("#idReset")) $("#idReset").disabled = true;
-    idDrawPages().catch(fail);
-  };
-  $("#idCut").onchange = async (e) => {
-    try { S.settings = await api("save_settings", { id_cut_lines: e.target.checked }); } catch (err) { fail(err); }
-  };
-  $("#idSplit").onchange = (e) => { I.split = e.target.checked; idChanged().catch(fail); };
-  $("#idAddPage").onclick = async () => {
-    if (!I.pages) I.pages = await idLayout();
-    I.pages.push([]);
-    idEdited();
-  };
-  $("#idImport").onclick = async () => {   // its own import: pictures only, no «مكرر» questions
-    try { await afterImport(await api("id_import_dialog"), () => {}); } catch (e) { fail(e); }
-  };
-  $("#idSizes").onclick = idSizesEditor;
-  $("#idClear").onclick = () => { Object.assign(I, { cards: [], pages: null, moved: false }); viewIds(); };
-  $("#idReset").onclick = () => { I.pages = null; I.moved = false; $("#idReset").disabled = true; idDrawPages().catch(fail); };
-  $("#idJpg").onclick = (e) => idBusy(e.target, async () => {
-    const list = await idMakePdf("jpg");
-    // straight to «حفظ باسم»: the picture goes to the phone or a folder the customer takes
-    toast(t("id_jpg_ok", { n: list.length }), "ok", { label: t("save_as"), fn: () => api("save_as", list.map((f) => f.id)).catch(fail) });
-  });
-  $("#idPdf").onclick = (e) => idBusy(e.target, async () => {
-    const f = await idMakePdf();
-    toast(t("id_pdf_ok"), "ok", { label: t("view"), fn: () => { S.current = f.id; go("viewer"); } });
-  });
-  $("#idPrint").onclick = (e) => idBusy(e.target, async () => {
-    const f = await idMakePdf();
-    await loadFiles();
-    S.current = f.id;
-    // true size: an 86 mm card must come out 86 mm, never shrunk to the printer's printable area.
-    // Only for this sheet: idRestoreForm() puts scale/colour back once it is printed or the owner leaves the tab.
-    const prev = S.form || FORM0;
-    S.idsPrev = S.idsPrev || { scale: prev.scale, color: prev.color };
-    S.idsPrev = { ...S.idsPrev, duplex: S.idsPrev.duplex ?? prev.duplex };
-    // backs on their own sheet only line up when the sheet is printed on both sides, flipped on the long edge
-    S.form = { ...prev, what: "current", paper: "A4", scale: "actual", color: !I.gray, duplex: I.split ? "long" : "none", range: "all", range_text: "" };
-    goPrint();
-  });
-  $$(".id-ph").forEach((b) => (b.onclick = () => { idQ = idQ.then(() => idBusy(b, () => idAdd(+b.dataset.fid))); }));
-  // same delete as the Files tab (store.delete_files); cards already cut from the photo keep working
-  $$(".id-ph-del").forEach((b) => (b.onclick = async () => {
-    if (!(await confirmBox(t("sel_delete_q", { n: 1 }), t("delete")))) return;
-    try { await api("delete_files", [+b.dataset.del]); viewIds(); } catch (e) { fail(e); }
-  }));
-  idDrawRows();
-  const cols = $$(".ids-grid > section");
-  resizable(cols[0], { prop: "--w-ids-ph", edge: "end", min: 200, max: 480, keep: () => cols[1] });
-  resizable(cols[2], { prop: "--w-ids-sh", edge: "start", min: 280, max: 640, keep: () => cols[1] });
-  await idDrawPages();
-}
-function idRestoreForm() {
-  if (S.idsPrev && S.form) Object.assign(S.form, S.idsPrev);
-  S.idsPrev = null;
-}
-let idQ = Promise.resolve();   // photos are added one at a time, in click order (pywebview runs calls in parallel)
-async function idBusy(btn, fn) {
-  btn.disabled = true;
-  btn.classList.add("busy");
-  try { await fn(); } catch (e) { fail(e); } finally { btn.disabled = false; btn.classList.remove("busy"); }
-}
-function idChanged() {
-  const I = S.ids;
-  I.pages = null; I.moved = false;
-  ["#idClear", "#idPdf", "#idJpg", "#idPrint", "#idAddPage"].forEach((s) => { if ($(s)) $(s).disabled = !I.cards.length; });
-  if ($("#idReset")) $("#idReset").disabled = true;
-  idDrawRows();
-  return idDrawPages();
-}
-async function idAdd(fid) {
-  const I = S.ids, kind = I.kind;
-  // the national card has measured reference colours (idcards.REF_PAPER): it starts in «ألوان الأصل»
-  const info = await api("id_card", fid, kind, null, false, kind === "unified" ? "original" : "light");
-  info.warn = !info.auto;
-  const last = I.cards[I.cards.length - 1];
-  // upload order: front, back, front, back… («تبديل» fixes a row that came the other way round)
-  let ci = I.cards.length, side = "front";
-  if (idSides(kind) === 2 && last && last.kind === kind && last.front && !last.back && !last.noBack) {
-    ci--; side = "back"; last.back = info;
-    // the side where the face model sees the holder's photo is the front, whatever the click order
-    if (info.face > .75 && (last.front.face ?? 0) < .5) { [last.front, last.back] = [info, last.front]; side = "front"; }
-  } else I.cards.push({ kind, front: info, back: null, noBack: idSides(kind) === 1, copies: 1 });
-  await idChanged();
-  if (info.warn) await idCorners(ci, side);   // the card was not found: let the owner set the corners now
-}
-async function idRedo(ci, side, patch = {}) {
-  const c = S.ids.cards[ci], info = c[side];
-  if (!info) return;
-  const n = await api("id_card", info.fid, c.kind, patch.corners || info.corners, patch.turn ?? info.turn ?? 0,
-    patch.enhance || info.enhance, patch.tone || info.tone, patch.trim ?? info.trim);
-  n.warn = patch.corners ? false : info.warn;
-  c[side] = n;
-}
-function idCell(ci, side) {
-  const c = S.ids.cards[ci], info = c[side];
-  if (side === "back" && (c.noBack || idSides(c.kind) === 1)) return `<div class="id-cell none">${t("id_no_back")}</div>`;
-  if (!info) return `<div class="id-cell none">${t("id_wait_back")}</div>`;
-  const b = (act, label, on = false, name = "") => `<button class="btn sm ${on ? "on" : ""}" data-act="${act}" data-i="${ci}" data-side="${side}"
-    ${name ? `aria-label="${name}" title="${name}"` : ""}>${label}</button>`;
-  return `<div class="id-cell"><img src="${info.thumb}" alt="">${info.warn ? `<span class="badge warn">${t("id_check_crop")}</span>` : ""}
-    ${idIssues(info)}
-    <div class="id-acts">${b("crop", t("id_crop"))}${b("cmp", t("id_cmp"))}
-      <span class="id-rot" role="group" aria-label="${t("id_rotate")}">${b("rotl", "↺ 90°", false, t("id_rot_left"))}${b("flip", "180°", false, t("id_flip"))}${b("rotr", "↻ 90°", false, t("id_rot_right"))}</span>${b("orig", t("id_orig"), info.enhance === "original")}${b("shadow", t("id_shadow"), info.enhance === "shadow")}${b("tune", t("id_tune"), info.trim > 0 || info.tone.some((v) => v !== 100))}</div></div>`;
-}
-// photo problems found in Python (idcards.quality), worst first; a clean photo says so
-function idIssues(info) {
-  const list = info.issues || [];
-  if (!list.length) return `<div class="id-q"><span class="q ok">✓ ${t("q_ok")}</span></div>`;
-  return `<div class="id-q">${list.map((q) => `<span class="q ${q.level}">⚠ ${t(q.code, { dpi: q.dpi })}</span>`).join("")}</div>`;
-}
-// the photo as it came in next to the card as it will print
-function idCompare(ci, side) {
-  const info = S.ids.cards[ci][side];
-  return modal(t("id_cmp"), `<div class="id-cmp"><figure><img src="${info.src}" alt=""><figcaption>${t("id_cmp_before")}</figcaption></figure>
-    <figure><img src="${info.thumb}" alt=""><figcaption>${t("id_cmp_after")}</figcaption></figure></div>`,
-  [{ label: t("close"), value: null }], true);
-}
-function idDrawRows() {
-  const box = $("#idRows");
-  if (!box) return;
-  const I = S.ids;
-  box.innerHTML = I.cards.length ? I.cards.map((c, i) => `
-    <div class="id-row">
-      <div class="id-row-head"><b>${i + 1}</b>
-        <select data-kind="${i}">${ID_KINDS.map((k) => idOpt(k, t("idk_" + k), c.kind)).join("")}</select>
-        <label class="id-copies" title="${t("id_copies")}">× <input type="number" min="1" max="20" value="${c.copies || 1}" data-copies="${i}"></label>
-        <span class="grow"></span>
-        ${idSides(c.kind) === 2 ? `<button class="btn sm" data-act="swap" data-i="${i}">${t("id_swap")}</button>
-        <button class="btn sm ${c.noBack ? "on" : ""}" data-act="noback" data-i="${i}">${t("id_no_back")}</button>` : ""}
-        <button class="btn sm danger" data-act="del" data-i="${i}" title="${t("delete")}">${mi("delete")}</button></div>
-      <div class="id-sides"><div><small class="dim">${t("id_front")}</small>${idCell(i, "front")}</div>
-        <div><small class="dim">${t("id_back")}</small>${idCell(i, "back")}</div></div>
-    </div>`).join("") : `<div class="empty">${t("id_empty")}</div>`;
-  $$("[data-act]", box).forEach((el) => (el.onclick = () => idBusy(el, async () => {
-    const i = +el.dataset.i, side = el.dataset.side, c = I.cards[i], act = el.dataset.act;
-    if (act === "crop") return idCorners(i, side);
-    if (act === "cmp") return idCompare(i, side);
-    if (act === "tune") return idTune(i, side);
-    if (act === "swap") [c.front, c.back] = [c.back, c.front];
-    else if (act === "noback") c.noBack = !c.noBack;
-    else if (act === "del") I.cards.splice(i, 1);
-    // each side turns on its own: ↻ +90, ↺ -90, 180 (clockwise degrees, kept 0/90/180/270)
-    else if (act === "flip" || act === "rotl" || act === "rotr")
-      await idRedo(i, side, { turn: ((c[side].turn || 0) + { flip: 180, rotl: 270, rotr: 90 }[act]) % 360 });
-    else if (act === "shadow") await idRedo(i, side, { enhance: c[side].enhance === "shadow" ? "light" : "shadow" });
-    else if (act === "orig") await idRedo(i, side, { enhance: c[side].enhance === "original" ? "light" : "original" });
-    await idChanged();
-  })));
-  $$("[data-copies]", box).forEach((el) => (el.onchange = () => {
-    I.cards[+el.dataset.copies].copies = Math.min(20, Math.max(1, Math.round(+el.value) || 1));
-    idChanged().catch(fail);
-  }));
-  $$("[data-kind]", box).forEach((el) => (el.onchange = async () => {
-    const i = +el.dataset.kind, c = I.cards[i];
-    c.kind = el.value;
-    if (idSides(c.kind) === 1) c.noBack = true;
-    try { for (const side of ["front", "back"]) await idRedo(i, side); } catch (e) { fail(e); }   // re-cut at this kind's size
-    await idChanged();
-  }));
-}
-const idPayload = () => S.ids.cards.map((c) => ({ kind: c.kind, front: c.front?.path || null, back: c.noBack ? null : c.back?.path || null,
-  turn: { front: c.front?.turn || 0, back: c.back?.turn || 0 } }));   // an upright side (90/270) gets an upright slot
-// the template, with each card repeated «× copies» times; slots point back at the real card
-async function idLayout() {
-  const I = S.ids, idx = I.cards.flatMap((c, i) => Array(c.copies || 1).fill(i)), one = idPayload();
-  const pages = await api("id_layout", idx.map((i) => one[i]), I.split);
-  return pages.map((pg) => pg.map((s) => ({ ...s, card: idx[s.card] })));
-}
-async function idDrawPages() {
-  const box = $("#idPages");
-  if (!box) return;
-  const I = S.ids;
-  if (!I.cards.length) { box.innerHTML = `<div class="empty">${t("id_empty")}</div>`; return; }
-  if (!I.pages) {
-    I.pages = await idLayout();
-    I.ghost = (I.pages[0] || []).map(({ x, y, w, h }) => ({ x, y, w, h }));   // the template, drawn faintly behind every sheet
-  }
-  const pct = (v, of) => `${(v / of) * 100}%`;
-  const at = (s) => `left:${pct(s.x, 210)};top:${pct(s.y, 297)};width:${pct(s.w, 210)};height:${pct(s.h, 297)}`;
-  box.innerHTML = I.pages.map((pg, pi) => `<div class="id-page" data-p="${pi}">${I.ghost.map((g) => `<i class="id-ghost" style="${at(g)}"></i>`).join("")}${pg.map((s, si) => {
-    const c = I.cards[s.card], info = c && c[s.side];
-    return info ? `<img class="id-slot" data-p="${pi}" data-s="${si}" src="${info.thumb}" draggable="false" alt="" style="${at(s)}">` : "";
-  }).join("")}</div>`).join("") + `<small class="dim">${t("id_pages", { n: I.pages.length })} · ${t("id_drag_hint")}</small>`;
-  $$(".id-slot", box).forEach(idDraggable);
-  // a click on an empty spot of a sheet: paste there, or delete an empty sheet
-  $$(".id-page", box).forEach((pg) => (pg.onclick = (e) => {
-    if (e.target !== pg && !e.target.classList.contains("id-ghost")) return;
-    const r = pg.getBoundingClientRect(), k = 210 / r.width;
-    idMenu(e, +pg.dataset.p, null, { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k });
-  }));
-}
-// after any hand edit of the sheets: keep it (until «إعادة الترتيب») and redraw
-function idEdited() {
-  S.ids.moved = true;
-  if ($("#idReset")) $("#idReset").disabled = false;
-  idDrawPages().catch(fail);
-}
-const ID_STEP = 1.05;   // «تكبير/تصغير»: 5 % a click, the card keeps its shape
-function idFit(s) {   // keep a card inside the sheet's margins, in whole mm
-  const m = S.settings.id_spacing.margin, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  s.w = clamp(s.w, 10, 210 - 2 * m); s.h = clamp(s.h, 10, 297 - 2 * m);
-  s.x = clamp(Math.round(s.x), m, 210 - m - s.w); s.y = clamp(Math.round(s.y), m, 297 - m - s.h);
-  return s;
-}
-function idMenu(e, pi, si, spot) {
-  $$(".id-menu").forEach((m) => m.remove());
-  const I = S.ids, page = I.pages[pi], s = si == null ? null : page[si];
-  const item = (act, icon, label, off = false) => `<button data-m="${act}" ${off ? "disabled" : ""}>${mi(icon)} ${label}</button>`;
-  const menu = document.createElement("div");
-  menu.className = "id-menu";
-  menu.innerHTML = s
-    ? item("copy", "copy", t("id_copy")) + item("paste", "paste", t("id_paste"), !I.clip)
-      + item("bigger", "zoomin", t("id_bigger")) + item("smaller", "zoomout", t("id_smaller"))
-      + `<div class="id-move"><small>${t("id_move")}</small><span>${[["up", "↑"], ["left", "←"], ["down", "↓"], ["right", "→"]]
-        .map(([d, a]) => `<button data-m="${d}">${a}</button>`).join("")}</span></div>`
-      + `<div class="id-move"><small>${t("id_to_page")}</small><span>${I.pages.map((_, n) => n === pi ? ""
-        : `<button data-m="to" data-to="${n}">${n + 1}</button>`).join("")}<button data-m="to" data-to="new" title="${t("id_add_page")}">+</button></span></div>`
-      + item("del", "delete", t("delete"))
-    : item("paste", "paste", t("id_paste"), !I.clip) + item("delpage", "delete", t("id_del_page"), page.length > 0 || I.pages.length < 2);
-  document.body.appendChild(menu);
-  const mw = menu.offsetWidth, mh = menu.offsetHeight;
-  menu.style.left = `${Math.min(e.clientX, innerWidth - mw - 8)}px`;
-  menu.style.top = `${Math.min(e.clientY, innerHeight - mh - 8)}px`;
-  const close = () => { menu.remove(); document.removeEventListener("pointerdown", away, true); };
-  const away = (ev) => { if (!menu.contains(ev.target)) close(); };
-  setTimeout(() => document.addEventListener("pointerdown", away, true));
-  menu.onclick = (ev) => {
-    const b = ev.target.closest("[data-m]");
-    if (!b) return;
-    const act = b.dataset.m, nudge = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[act];
-    if (nudge) { s.x += nudge[0]; s.y += nudge[1]; idFit(s); idEdited(); return; }   // menu stays open for more steps
-    if (act === "copy") I.clip = { ...s };
-    else if (act === "paste") {
-      const p = spot ? { x: spot.x - I.clip.w / 2, y: spot.y - I.clip.h / 2 } : { x: s.x + 5, y: s.y + 5 };
-      page.push(idFit({ ...I.clip, ...p }));
-    } else if (act === "bigger" || act === "smaller") {
-      const f = act === "bigger" ? ID_STEP : 1 / ID_STEP, cx = s.x + s.w / 2, cy = s.y + s.h / 2;
-      s.w = Math.round(s.w * f * 10) / 10; s.h = Math.round(s.h * f * 10) / 10;
-      s.x = cx - s.w / 2; s.y = cy - s.h / 2;
-      idFit(s);
-    } else if (act === "to") {   // same place on the other sheet (a new one at the end for «+»)
-      if (b.dataset.to === "new") I.pages.push([]);
-      I.pages[b.dataset.to === "new" ? I.pages.length - 1 : +b.dataset.to].push(...page.splice(si, 1));
-    } else if (act === "del") page.splice(si, 1);
-    else if (act === "delpage") I.pages.splice(pi, 1);
-    close();
-    if (act !== "copy") idEdited();
-  };
-}
-function idDraggable(img) {
-  img.onpointerdown = (e) => {
-    const s = S.ids.pages[+img.dataset.p][+img.dataset.s];
-    const k = 210 / img.parentElement.getBoundingClientRect().width;   // mm per screen pixel
-    const x0 = s.x, y0 = s.y, cx = e.clientX, cy = e.clientY;
-    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-    const margin = S.settings.id_spacing.margin;
-    img.setPointerCapture(e.pointerId);
-    img.classList.add("drag");
-    img.onpointermove = (m) => {
-      s.x = clamp(Math.round(x0 + (m.clientX - cx) * k), margin, 210 - margin - s.w);   // 1 mm steps, inside the margin
-      s.y = clamp(Math.round(y0 + (m.clientY - cy) * k), margin, 297 - margin - s.h);
-      img.style.left = `${(s.x / 210) * 100}%`;
-      img.style.top = `${(s.y / 297) * 100}%`;
-    };
-    img.onpointerup = (u) => {
-      img.onpointermove = img.onpointerup = null;
-      img.classList.remove("drag");
-      if (s.x !== x0 || s.y !== y0) { S.ids.moved = true; if ($("#idReset")) $("#idReset").disabled = false; }
-      else idMenu(u, +img.dataset.p, +img.dataset.s);   // a click, not a drag: the card's menu
-    };
-  };
-}
-async function idMakePdf(fmt = "pdf") {
-  const I = S.ids;
-  if (!I.pages) I.pages = await idLayout();
-  const images = Object.fromEntries(I.cards.map((c, i) => [i, { front: c.front?.path || null, back: c.noBack ? null : c.back?.path || null }]));
-  return api(fmt === "jpg" ? "id_jpg" : "id_pdf", I.pages.filter((pg) => pg.length), images, I.gray);   // an added sheet left empty is not printed
-}
-const LOUPE = 3;   // the loupe shows the corner under the finger this many times bigger
-async function idCorners(ci, side) {
-  const info = S.ids.cards[ci][side], k = info.src_scale;
-  let pts = info.corners.map(([x, y]) => [x * k, y * k]);   // in the preview image's pixels
-  const done = modal(t("id_crop"), `<div class="id-crop"><img src="${info.src}" alt="" draggable="false">
-    <svg preserveAspectRatio="none"><polygon></polygon></svg>${pts.map((_, i) => `<i data-h="${i}"></i>`).join("")}
-    <div class="id-loupe" hidden></div></div>
-    <div class="row id-crop-tools"><button class="btn sm" data-ed="auto">${t("id_auto")}</button>
-      <button class="btn sm" data-ed="snap">${t("id_snap")}</button><span class="grow dim" data-ed="msg"></span></div>
-    <p class="dim">${t("id_crop_hint")}</p>`,
-  [{ label: t("cancel"), value: null }, { label: t("save"), value: () => pts.map(([x, y]) => [x / k, y / k]), cls: "primary" }], true);
-  const box = $$("#modalRoot .id-crop").pop(), img = $("img", box), svg = $("svg", box), loupe = $(".id-loupe", box);
-  const tools = box.nextElementSibling, msg = $('[data-ed="msg"]', tools);
-  const draw = () => {
-    const W = img.naturalWidth || 1, H = img.naturalHeight || 1;
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    $("polygon", svg).setAttribute("points", pts.map((p) => p.join(",")).join(" "));
-    $$("[data-h]", box).forEach((h, i) => { h.style.left = `${(pts[i][0] / W) * 100}%`; h.style.top = `${(pts[i][1] / H) * 100}%`; });
-  };
-  // magnified view of the dragged corner, in the image corner away from it so the finger never covers it
-  const showLoupe = (p) => {
-    const r = img.getBoundingClientRect(), W = img.naturalWidth || 1, H = img.naturalHeight || 1;
-    const sx = r.width / W, sy = r.height / H, size = loupe.offsetWidth || 130;
-    loupe.hidden = false;
-    loupe.style.backgroundImage = `url("${info.src}")`;
-    loupe.style.backgroundSize = `${r.width * LOUPE}px ${r.height * LOUPE}px`;
-    loupe.style.backgroundPosition = `${size / 2 - p[0] * sx * LOUPE}px ${size / 2 - p[1] * sy * LOUPE}px`;
-    const left = p[0] * sx < r.width / 2;
-    loupe.style.left = left ? "" : "8px";
-    loupe.style.right = left ? "8px" : "";
-  };
-  if (img.complete) draw(); else img.onload = draw;
-  $$("[data-h]", box).forEach((h) => (h.onpointerdown = (e) => {
-    h.setPointerCapture(e.pointerId);
-    showLoupe(pts[+h.dataset.h]);
-    h.onpointermove = (m) => {
-      const r = img.getBoundingClientRect();
-      pts[+h.dataset.h] = [Math.min(r.width, Math.max(0, m.clientX - r.left)) * (img.naturalWidth / r.width),
-        Math.min(r.height, Math.max(0, m.clientY - r.top)) * (img.naturalHeight / r.height)];
-      showLoupe(pts[+h.dataset.h]);
-      draw();
-    };
-    h.onpointerup = () => { h.onpointermove = h.onpointerup = null; loupe.hidden = true; };
-  }));
-  // «كشف تلقائي» finds the card again; «ضبط دقيق» snaps the current corners onto the real edges (Python, full photo)
-  $$("[data-ed]", tools).forEach((b) => b.tagName === "BUTTON" && (b.onclick = () => idBusy(b, async () => {
-    const auto = b.dataset.ed === "auto";
-    const r = await api("id_corners", info.fid, auto ? null : pts.map(([x, y]) => [x / k, y / k]));
-    pts = r.corners.map(([x, y]) => [x * k, y * k]);
-    msg.textContent = auto ? t(r.found ? (r.sure ? "id_auto_ok" : "id_auto_check") : "id_auto_none") : t("id_snap_ok");
-    draw();
-  })));
-  const corners = await done;
-  if (!corners) return;
-  try { await idRedo(ci, side, { corners }); } catch (e) { return fail(e); }
-  await idChanged();
-}
-// brightness / contrast / colour (20–200 %) and edge trim (0–10 mm) for one side; re-cut in Python on save
-async function idTune(ci, side) {
-  const info = S.ids.cards[ci][side];
-  const names = ["id_bright", "id_contrast", "id_color"];
-  const slider = (i) => `<label class="field"><span>${t(names[i])} <b data-v="${i}">${info.tone[i]}%</b></span>
-    <input type="range" min="20" max="200" step="5" data-tone="${i}" value="${info.tone[i]}"></label>`;
-  const done = modal(t("id_tune"), `<img class="id-tune-img" src="${info.thumb}" alt="">${[0, 1, 2].map(slider).join("")}
-    <label class="field"><span>${t("id_trim")} <b data-v="trim">${info.trim} ${t("mm")}</b></span>
-    <input type="range" min="0" max="10" step="0.5" data-trim value="${info.trim}"></label>
-    <p class="dim">${t("id_trim_hint")}</p>`,
-  [{ label: t("cancel"), value: null },
-    { label: t("id_reset"), value: () => ({ tone: [100, 100, 100], trim: 0 }) },
-    { label: t("save"), value: (bg) => ({ tone: [0, 1, 2].map((i) => +$(`[data-tone="${i}"]`, bg).value), trim: +$("[data-trim]", bg).value }), cls: "primary" }]);
-  const box = $$("#modalRoot .modal").pop() || document;
-  // live preview with CSS filters on the thumbnail; the real result is made in Python
-  const img = $(".id-tune-img", box), ins = [0, 1, 2].map((i) => $(`[data-tone="${i}"]`, box)), tr = $("[data-trim]", box);
-  const show = () => {
-    ins.forEach((el, i) => ($(`[data-v="${i}"]`, box).textContent = `${el.value}%`));
-    $('[data-v="trim"]', box).textContent = `${tr.value} ${t("mm")}`;
-    img.style.filter = `brightness(${ins[0].value}%) contrast(${ins[1].value}%) saturate(${ins[2].value}%)`;
-  };
-  [...ins, tr].forEach((el) => (el.oninput = show));
-  const v = await done;
-  if (!v) return;
-  try { await idRedo(ci, side, v); } catch (e) { return fail(e); }
-  await idChanged();
-}
-async function idSizesEditor() {
-  const sz = S.settings.id_sizes;
-  const row = (k) => `<div class="row id-size"><span class="grow">${t("idk_" + k)}</span>
-    <input type="number" min="20" max="200" step="0.5" data-w="${k}" value="${sz[k][0]}"> ×
-    <input type="number" min="20" max="200" step="0.5" data-h="${k}" value="${sz[k][1]}"> ${t("mm")}</div>`;
-  const sp = S.settings.id_spacing;
-  const spRow = (k) => `<div class="row id-size"><span class="grow">${t("id_" + k)}</span>
-    <input type="number" min="0" max="30" step="0.5" data-sp="${k}" value="${sp[k]}"> ${t("mm")}</div>`;
-  // 0 is a valid spacing: only an empty or non-number field falls back to the saved value
-  const num = (el, old) => (el.value === "" || isNaN(+el.value) ? old : Math.min(30, Math.max(0, +el.value)));
-  const read = (bg) => ({
-    sizes: Object.fromEntries(ID_KINDS.map((k) => [k, [+$(`[data-w="${k}"]`, bg).value || sz[k][0], +$(`[data-h="${k}"]`, bg).value || sz[k][1], sz[k][2]]])),
-    spacing: { margin: num($('[data-sp="margin"]', bg), sp.margin), gap: num($('[data-sp="gap"]', bg), sp.gap) },
-  });
-  const r = await modal(t("id_sizes"), `<p class="dim">${t("id_sizes_hint")}</p>${ID_KINDS.map(row).join("")}
-    <h4>${t("id_spacing")}</h4>${spRow("margin")}${spRow("gap")}`,
-    [{ label: t("cancel"), value: null }, { label: t("save"), value: read, cls: "primary" }]);
-  if (!r) return;
-  const v = r.sizes;
-  for (const k of ID_KINDS) if (v[k][0] < v[k][1]) v[k] = [v[k][1], v[k][0], v[k][2]];   // cards are kept landscape
-  try {
-    S.settings = await api("save_settings", { id_sizes: v, id_spacing: r.spacing });
-    for (let i = 0; i < S.ids.cards.length; i++) for (const side of ["front", "back"]) await idRedo(i, side);   // re-cut at the new size
-  } catch (e) { return fail(e); }
-  S.ids.pages = null; S.ids.moved = false;
-  viewIds();
-}
-
 // ================================================================ «استقبال من الموبايل»: customers send files by QR
 function ding() {   // short two-tone chime, no sound file needed
   try {
@@ -1440,8 +1003,7 @@ function drawRows() {
       return `<div class="fcard ${f.id === S.current ? "cur" : ""} ${isNew(f) ? "st-new" : "st-done"}" data-id="${f.id}" data-src="${f.source}">
         <div class="fthumb"><img data-th="${f.id}" alt="">
           <label class="fpick"><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}>${n >= 0 ? `<b>${n + 1}</b>` : ""}</label>
-          <button class="icon-btn danger fdel" data-act="del" title="${t("delete")}">${mi("delete")}</button>
-          ${f.kind === "image" ? `<button class="icon-btn ftoids" data-act="toids" title="${t("to_ids")}" aria-label="${t("to_ids")}">${mi("idcard")}</button>` : ""}</div>
+          <button class="icon-btn danger fdel" data-act="del" title="${t("delete")}">${mi("delete")}</button></div>
         <div class="fcap" title="${esc(f.name)}">${esc(f.name)}</div>
         <div class="fmeta"><span><i class="sdot s-${f.source}"></i>${f.sender && f.source === "mobile" ? esc(f.sender) : srcLabel(f.source)}</span>
           <span>${f.pages} ${t("pages")}</span>${pstBadge(f)}</div></div>`;
@@ -1455,7 +1017,7 @@ function drawRows() {
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
         <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")} · ${fmtSize(f.size)}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
-      <td class="acts">${f.kind === "image" ? `<button class="icon-btn" data-act="toids" title="${t("to_ids")}" aria-label="${t("to_ids")}">${mi("idcard")}</button>` : ""}<button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
+      <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
   if (ist === 7 && !cards && list.length) rows.insertAdjacentHTML("afterbegin", ["new", "done"].map((k) =>
     `<tr class="ist7-h ${k}"><td colspan="4">${t("ist_" + k)} <small>${fmtNum(list.filter((f) => isNew(f) === (k === "new")).length)}</small></td></tr>`).join(""));
@@ -1896,10 +1458,6 @@ function loadCardThumbs(root) {
     if (key && THUMBS.has(key)) img.src = THUMBS.get(key); else thumbObs.observe(img);
   });
 }
-async function moveToIds(id) {   // send an inbox photo straight to «الهويات» for cropping
-  try { await api("set_area", [id], "ids"); toast(t("to_ids_done"), "ok"); await loadFiles(); drawRows(); drawViewer(); }
-  catch (e) { fail(e); }
-}
 
 // ---------------------------------------------------------------- «الموبايل» tab
 // Everything that arrives from a phone (customer link + phone capture) waits here;
@@ -1934,7 +1492,6 @@ function openMobMenu(anchor, id) {
   if (!f) return;
   popMenu(anchor, [
     { icon: "inbox", label: t("to_inbox"), fn: () => moveFromMobile(id, null, "to_inbox_done") },
-    ...(f.kind === "image" ? [{ icon: "idcard", label: t("to_ids"), fn: () => moveFromMobile(id, "ids", "to_ids_done") }] : []),
     "-",
     { icon: "delete", danger: true, label: t("delete"), fn: async () => {
         if (!(await confirmBox(t("sel_delete_q", { n: 1 }), t("delete")))) return;
@@ -1962,7 +1519,6 @@ async function onRowClick(e) {
     return;
   }
   if (act === "del") return deleteFile(id);
-  if (act === "toids") return moveToIds(id);
   if (S.current === id) return;
   S.current = id;   // plain click: show this file in the viewer beside the list
   $$("#rows [data-id]").forEach((r) => r.classList.toggle("cur", +r.dataset.id === id));
@@ -1979,40 +1535,9 @@ async function renameFile(id) {
   if (!name || name === f.name) return;
   try { await api("rename", id, name); await loadFiles(); drawRows(); drawViewer(); } catch (err) { fail(err); }
 }
-async function drawLog() {
-  let log;
-  try { log = await api("import_log"); } catch (e) { return fail(e); }
-  const day = startOf("today");
-  const list = log.filter((x) => S.logSrc === "all" || x.source === S.logSrc);
-  const okCount = log.filter((x) => x.status === "ok").length;
-  $("#sub").innerHTML = `<div class="card">
-    <div class="toolbar">
-      <span class="badge info">${t("log_total")}: ${okCount}</span>
-      <span class="badge mute">${t("log_today")}: ${log.filter((x) => x.status === "ok" && x.time >= day).length}</span>
-      <div class="chips">${["all", "manual", "telegram", "whatsapp", "tool"].map((k) =>
-        `<button class="chip ${S.logSrc === k ? "on" : ""}" data-ls="${k}">${k === "all" ? t("when_all") : srcLabel(k)}</button>`).join("")}</div>
-      <span class="grow"></span><button class="btn sm danger ghost" id="clearLog">${t("clear_log")}</button></div>
-    <div class="table-wrap"><table><thead><tr><th>${t("col_file")}</th><th>${t("col_source")}</th><th>${t("col_from")}</th><th>${t("col_time")}</th><th>${t("col_state")}</th></tr></thead>
-    <tbody>${list.map((x) => `<tr><td class="fname" title="${esc(x.name)}">${esc(x.name)}</td><td>${srcLabel(x.source)}</td><td>${esc(x.sender || "—")}</td>
-      <td>${fmtTime(x.time)}</td><td>${logState(x)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">${t("log_empty")}</td></tr>`}</tbody></table></div></div>`;
-  $$("[data-ls]").forEach((b) => (b.onclick = () => { S.logSrc = b.dataset.ls; drawLog(); }));
-  $("#clearLog").onclick = async () => {
-    if (await confirmBox(t("clear_log_q"), t("clear_log"))) { try { await api("clear_log"); drawLog(); } catch (e) { fail(e); } }
-  };
-}
-function logState(x) {
-  if (x.status === "dup") return `<span class="badge warn">${t("log_dup", { old: esc(x.note) })}</span>`;
-  if (x.status === "error") return `<span class="badge err">${t("log_err", { e: t(x.note) })}</span>`;
-  return x.in_ws ? `<span class="badge ok">${t("log_in_ws")}</span>` : `<span class="badge mute">${t("log_deleted")}</span>`;
-}
-
 // ---------------------------------------------------------------- importing
 async function afterImport(results, retry) {
   let ok = 0;
-  if (S.tab === "ids") {   // photos added on the IDs tab (button or drag) stay there, out of the Inbox
-    const mine = results.map((r) => r.status === "ok" ? r.file : null).filter((f) => f && f.kind === "image");
-    if (mine.length) try { await api("set_area", mine.map((f) => f.id), "ids"); } catch (e) { fail(e); }
-  }
   for (const r of results) {
     if (r.status === "ok") { ok++; S.current = r.file.id; }
     else if (r.status === "dup") toast(t("dup_from", { name: esc(r.name), old: esc(r.dup_of.name) }), "", { label: t("import_again"), fn: () => retry(r) });
@@ -2020,7 +1545,7 @@ async function afterImport(results, retry) {
   }
   if (ok) toast(t("imported_n", { n: ok }), "ok");
   await loadFiles();
-  if (S.tab === "files" || S.tab === "viewer" || S.tab === "ids") render();
+  if (S.tab === "files" || S.tab === "viewer") render();
 }
 async function importDialog() {
   try {
@@ -2039,7 +1564,7 @@ async function importDropped(fileList) {
   const byName = {};
   for (const f of fileList) {
     byName[f.name] = f;
-    try { results.push(await api("import_data", f.name, await readB64(f), S.tab === "ids")); } catch (e) { fail(e); }   // IDs tab: no duplicate check
+    try { results.push(await api("import_data", f.name, await readB64(f))); } catch (e) { fail(e); }
   }
   await afterImport(results, async (r) => {
     try { await afterImport([await api("import_data", r.name, await readB64(byName[r.name]), true)], () => {}); } catch (e) { fail(e); }
@@ -2104,9 +1629,6 @@ async function drawViewer() {
   $("#vMore").onclick = (e) => popMenu(e.currentTarget, [
     { icon: "save", label: t("save_as"), fn: () => saveFiles([f.id]) },
     { icon: "rename", label: t("rename"), fn: () => renameFile(f.id) },
-    ...(f.kind === "image" ? [{ icon: "idcard", label: t("to_ids"), fn: async () => {   // a card photo that came into the Inbox
-      try { await api("set_area", [f.id], "ids"); toast(t("to_ids_done"), "ok"); await loadFiles(); drawRows(); drawViewer(); } catch (err) { fail(err); }
-    } }] : []),
     "-",
     { icon: "delete", label: t("delete"), danger: true, fn: () => deleteFile(f.id) }]);
   $("#ddSel").onclick = (e) => popMenu(e.currentTarget, [
@@ -2415,12 +1937,8 @@ async function bigPreview(f, i) {
 // ================================================================ TAB 4: print
 const PAPERS = ["A4", "A3", "A5", "Letter", "Legal"];
 async function viewPrint() {
-  const sub = `<div class="subtabs">${["print", "log"].map((k) =>
-    `<button class="chip ${S.psub === k ? "on" : ""}" data-psub="${k}">${t("sub_" + k)}</button>`).join("")}</div>`;
-  const bindSub = () => $$("[data-psub]").forEach((b) => (b.onclick = () => { S.psub = b.dataset.psub; viewPrint().catch(fail); }));
-  if (S.psub === "log") { V.innerHTML = `${sub}<div id="sub"></div>`; bindSub(); return drawLog(); }
   await Promise.all([loadFiles(), loadPrinters()]);
-  V.innerHTML = `${sub}<div class="print-grid">${pformHTML()}
+  V.innerHTML = `<div class="print-grid">${pformHTML()}
   <div class="right-col">
     <section class="card"><h3>${mi("view")} ${t("preview_btn")}<small class="dim" id="pvInfo"></small><span class="grow"></span>
       <button class="btn sm ghost" id="pPreview" title="${t("preview_t")}">⤢ ${t("preview_big")}</button></h3><div id="pvBox" class="pv-inline"></div></section>
@@ -2434,7 +1952,6 @@ async function viewPrint() {
     e.currentTarget.textContent = S.jobsHidden ? "▸" : "▾";
   };
   $("#pPreview").onclick = printPreview;
-  bindSub();
   resizable($("#pform"), { prop: "--w-pform", edge: "end", min: 300, max: 640, keep: () => $(".right-col") });
   bindPrintForm();
   refreshJobs();
@@ -2672,7 +2189,6 @@ async function sendPrint() {
   btn.disabled = true;
   try {
     const r = await api("print", readForm());
-    idRestoreForm();
     toast(t("job_sent"), "ok");
     for (const w of r.warnings) toast(t(w), "");
     refreshJobs();

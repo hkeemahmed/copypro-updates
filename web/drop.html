@@ -49,34 +49,11 @@ input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line);
 .msg { border-radius: 12px; padding: 12px; text-align: center; font-weight: 700; }
 .msg.ok { background: var(--ok-bg); } .msg.err { background: var(--err-bg); }
 .hidden { display: none !important; }
-.pick-id { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; padding: 16px 8px;
+.pick-one { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 24px 12px; min-height: 76px;
   border-radius: 16px; cursor: pointer; border: 2px dashed var(--accent); background: var(--accent2); color: var(--accent);
-  font-weight: 700; text-align: center; }
-.pick-id span { font-size: 26px; }
-.pick-id input { display: none; }
-/* ---- smart crop editor ---- */
-#crop { position: fixed; inset: 0; z-index: 50; background: rgba(8,12,20,.97); display: flex; flex-direction: column; }
-#crop .stage { flex: 1; display: flex; align-items: center; justify-content: center; padding: 10px; overflow: hidden; position: relative; }
-#crop .wrap { position: relative; line-height: 0; max-width: 100%; }
-#crop .wrap img { display: block; max-width: 100%; max-height: 66vh; border-radius: 8px; user-select: none; -webkit-user-drag: none; }
-#crop svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-#crop .h { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%;
-  border: 3px solid #fff; background: rgba(60,182,204,.6); box-shadow: 0 2px 8px rgba(0,0,0,.6); touch-action: none; cursor: grab; }
-#crop .tools { background: var(--panel); border-top: 1px solid var(--line);
-  padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
-#crop .lbl { font-size: 13px; color: var(--dim); font-weight: 700; }
-#crop .seg { display: flex; gap: 6px; }
-#crop .seg button { flex: 1; min-height: 42px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-  color: var(--text); font: inherit; font-weight: 700; }
-#crop .seg button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-#crop .row { display: flex; gap: 10px; }
-#crop .row button { flex: 1; min-height: 50px; border-radius: 12px; border: 0; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
-#crop .send { background: var(--accent); color: #fff; }
-#crop .redetect { background: var(--bg); color: var(--accent); border: 1px solid var(--accent) !important; }
-#crop .cancel { background: var(--bg); color: var(--dim); border: 1px solid var(--line) !important; }
-#crop .busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: #fff; font-weight: 700; font-size: 17px; background: rgba(8,12,20,.6); }
-#crop .hint { text-align: center; }
+  font-weight: 700; text-align: center; font-size: 17px; }
+.pick-one span { font-size: 32px; }
+.pick-one input { display: none; }
 </style>
 </head>
 <body>
@@ -91,22 +68,13 @@ input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line);
     <label class="name"><span>اسمك (حتى يعرف المحل ملفاتك)</span><input type="text" id="who" maxlength="40" autocomplete="name" placeholder="مثلاً: أحمد"></label>
   </section>
 
-  <p class="sec-title">قص مستمسك</p>
-  <section class="card hero">
-    <div class="pick">
-      <label><span>📷</span>تصوير مستمسك<input type="file" id="idcam" accept="image/*" capture="environment"></label>
-      <label><span>🖼️</span>من المعرض<input type="file" id="idgal" accept="image/*"></label>
-    </div>
-    <p class="dim" style="margin:10px 2px 0; text-align:center">هوية / تموينية / جواز — يُقصّ ويُصحّح ميلانه ويُحسّن وضوحه تلقائياً قبل ما يوصل المحل</p>
-  </section>
-
   <p class="sec-title">إرسال ملفات</p>
   <section class="card">
-    <div class="pick">
-      <label><span>📷</span>تصوير ورقة<input type="file" id="cam" accept="image/*" capture="environment"></label>
-      <label><span>📎</span>اختيار ملفات<input type="file" id="files" multiple
-        accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,.doc,.docx,.rtf,.odt,.txt,.xls,.xlsx,.csv,.ods,.ppt,.pptx,.pps,.ppsx,.odp,image/*,application/pdf"></label>
-    </div>
+    <label class="pick-one">
+      <span>📎</span>اختيار ملفات من المعرض أو الملفات
+      <input type="file" id="files" multiple
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,.doc,.docx,.rtf,.odt,.txt,.xls,.xlsx,.csv,.ods,.ppt,.pptx,.pps,.ppsx,.odp,image/*,application/pdf">
+    </label>
     <p class="dim" style="margin:10px 0 0">PDF، صور، Word، Excel، PowerPoint — أي حجم</p>
     <div id="prog" class="hidden"><p id="progTxt" class="dim" style="margin:12px 0 0"></p><div class="bar"><i id="progBar"></i></div></div>
   </section>
@@ -115,37 +83,6 @@ input[type=text] { width: 100%; min-height: 48px; border: 1px solid var(--line);
   <section class="card hidden" id="sentBox"><ul class="done" id="sent"></ul></section>
 </main>
 
-<div id="crop" class="hidden">
-  <div class="stage">
-    <div class="wrap">
-      <img id="cropImg" alt="">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="cropPoly" points=""
-        fill="rgba(60,182,204,.14)" stroke="#3cb6cc" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-      <div class="h" data-i="0"></div><div class="h" data-i="1"></div><div class="h" data-i="2"></div><div class="h" data-i="3"></div>
-    </div>
-    <div id="cropBusy" class="busy hidden">جاري المعالجة…</div>
-  </div>
-  <div class="tools">
-    <p class="lbl hint">اسحب الزوايا حتى تنطبق على حواف المستمسك</p>
-    <div><p class="lbl">نوع المستمسك</p>
-      <div class="seg" id="kindSeg">
-        <button data-kind="unified" class="on">هوية موحّدة</button>
-        <button data-kind="ration">تموينية</button>
-        <button data-kind="passport">جواز</button>
-      </div></div>
-    <div><p class="lbl">تحسين الوضوح</p>
-      <div class="seg" id="enhSeg">
-        <button data-enh="light" class="on">فاتح</button>
-        <button data-enh="shadow">إزالة ظل</button>
-        <button data-enh="none">بدون</button>
-      </div></div>
-    <button class="redetect" id="cropRedetect" style="min-height:44px;border-radius:12px;font-weight:700">↻ كشف تلقائي</button>
-    <div class="row">
-      <button class="cancel" id="cropCancel">إلغاء</button>
-      <button class="send" id="cropSend">قص وإرسال ✓</button>
-    </div>
-  </div>
-</div>
 <script>
 "use strict";
 const $ = (s) => document.querySelector(s);
@@ -204,92 +141,7 @@ async function send(list) {
   if (ok) say(`✓ وصل ${ok} ملف للمحل${who ? " باسم " + who : ""}`, true);
   else say("لم يصل أي ملف", false);
 }
-for (const id of ["cam", "files"]) $("#" + id).onchange = (e) => { send([...e.target.files]); e.target.value = ""; };
-
-// ---------------- smart document crop ----------------
-const crop = { b64: "", name: "", w: 0, h: 0, pts: [], kind: "unified", enh: "light" };
-const base = () => location.pathname.replace(/\/$/, "");
-const handles = [...document.querySelectorAll("#crop .h")];
-const cropBusy = (on, txt) => { const b = $("#cropBusy"); if (txt) b.textContent = txt; b.classList.toggle("hidden", !on); };
-
-function drawCrop() {
-  const p = crop.pts;
-  $("#cropPoly").setAttribute("points", p.map((q) => `${q.x * 100},${q.y * 100}`).join(" "));
-  handles.forEach((el, i) => { el.style.left = p[i].x * 100 + "%"; el.style.top = p[i].y * 100 + "%"; });
-}
-
-async function detect(corners) {
-  cropBusy(true, "جاري الكشف…");
-  let res;
-  try {
-    const r = await fetch(base() + "/detect", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(corners ? { b64: crop.b64, corners } : { b64: crop.b64 }) });
-    res = await r.json();
-  } catch (_) { res = { ok: false, error: "net" }; }
-  cropBusy(false);
-  if (!res.ok) return res;
-  crop.w = res.w; crop.h = res.h;
-  crop.pts = res.corners.map((c) => ({ x: c[0] / res.w, y: c[1] / res.h }));
-  if (res.src) $("#cropImg").src = res.src;
-  drawCrop();
-  return res;
-}
-
-async function startCrop(file) {
-  if (!file) return;
-  crop.name = file.name || "مستمسك.jpg";
-  $("#crop").classList.remove("hidden");
-  cropBusy(true, "جاري التحميل…");
-  try { crop.b64 = await toB64(file); } catch (_) { closeCrop(); return say(ERR.invalid_file, false); }
-  const res = await detect(null);
-  if (!res.ok) { closeCrop(); say(ERR[res.error] || res.error, false); }
-}
-function closeCrop() { $("#crop").classList.add("hidden"); crop.b64 = ""; }
-
-// drag handles (pointer events, in fractions of the displayed image)
-let drag = -1;
-const wrap = () => $("#crop .wrap").getBoundingClientRect();
-const clamp = (v) => Math.max(0, Math.min(1, v));
-handles.forEach((el) => el.addEventListener("pointerdown", (e) => {
-  drag = +el.dataset.i; el.setPointerCapture(e.pointerId); e.preventDefault();
-}));
-document.addEventListener("pointermove", (e) => {
-  if (drag < 0) return;
-  const r = wrap();
-  crop.pts[drag] = { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) };
-  drawCrop();
-});
-document.addEventListener("pointerup", () => { drag = -1; });
-$("#cropImg").addEventListener("load", drawCrop);
-addEventListener("resize", () => { if (!$("#crop").classList.contains("hidden")) drawCrop(); });
-
-// segmented controls
-for (const [seg, key, attr] of [["#kindSeg", "kind", "kind"], ["#enhSeg", "enh", "enh"]])
-  $(seg).addEventListener("click", (e) => {
-    const b = e.target.closest("button"); if (!b) return;
-    [...e.currentTarget.children].forEach((c) => c.classList.toggle("on", c === b));
-    crop[key] = b.dataset[attr];
-  });
-
-$("#cropRedetect").onclick = () => detect(null);
-$("#cropCancel").onclick = closeCrop;
-$("#cropSend").onclick = async () => {
-  const corners = crop.pts.map((p) => [Math.round(p.x * crop.w), Math.round(p.y * crop.h)]);
-  cropBusy(true, "جاري الإرسال…");
-  let res;
-  try {
-    const r = await fetch(base() + "/crop", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: crop.name, customer: $("#who").value.trim(), b64: crop.b64, corners, kind: crop.kind, enhance: crop.enh }) });
-    res = await r.json();
-  } catch (_) { res = { ok: false, error: "net" }; }
-  cropBusy(false);
-  closeCrop();
-  $("#sentBox").classList.remove("hidden");
-  $("#sent").insertAdjacentHTML("afterbegin", `<li><span class="${res.ok ? "ok" : "err"}">${res.ok ? "✓" : "✕"}</span><b>${esc(crop.name)}</b>
-    <span class="dim">${res.ok ? "وصل مقصوص" : esc(ERR[res.error] || res.error)}</span></li>`);
-  say(res.ok ? "✓ وصل المستمسك مقصوصاً للمحل" : (ERR[res.error] || res.error), res.ok);
-};
-for (const id of ["idcam", "idgal"]) $("#" + id).onchange = (e) => { startCrop(e.target.files[0]); e.target.value = ""; };
+$("#files").onchange = (e) => { send([...e.target.files]); e.target.value = ""; };
 </script>
 </body>
 </html>
