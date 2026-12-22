@@ -238,8 +238,9 @@ class Store:
     def _add(self, path, name, kind, pages, source, sender, digest, orig_name=None):
         with self.lock:
             cur = self.db.execute(
-                "INSERT INTO files(name,path,sha,kind,pages,size,source,sender,created,orig) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (name, str(path), digest, kind, pages, Path(path).stat().st_size, source, sender, time.time(), orig_name or name))
+                "INSERT INTO files(name,path,sha,kind,pages,size,source,sender,created,orig,area) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (name, str(path), digest, kind, pages, Path(path).stat().st_size, source, sender, time.time(), orig_name or name,
+                 "mobile" if source == "mobile" else None))   # 2.21: everything from a phone lands in the «الموبايل» tab
             fid = cur.lastrowid
             self._log(fid, orig_name or name, source, sender, "ok")
             row = self.get_file(fid)
@@ -414,7 +415,7 @@ class Store:
             return cur.lastrowid
 
     def set_area(self, ids, area):
-        if area not in (None, "ids"):
+        if area not in (None, "ids", "mobile"):
             raise AppError("bad_value", "area")
         with self.lock:
             self.db.executemany("UPDATE files SET area=? WHERE id=?", [(area, int(i)) for i in ids])

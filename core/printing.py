@@ -4,10 +4,10 @@ import threading
 import time
 from pathlib import Path
 
-import pymupdf
 from PIL import Image
 
 from . import pdftools
+from .pdftools import pymupdf   # lazy proxy: PyMuPDF loads on first print op, not at startup
 from .errors import AppError
 
 try:

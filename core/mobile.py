@@ -21,7 +21,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 MAX_BODY = 150 * 1024 * 1024      # base64 upload of a ~110 MB file
 MAX_FAILS, LOCK_SECONDS = 8, 60   # wrong PINs from one address before it is locked out for a while
 DROP_PER_MINUTE = 30              # customer uploads per phone per minute
-DROP_MAX_BODY = 85 * 1024 * 1024  # base64 of the 60 MB limit the customer page states
+DROP_MAX_BODY = 480 * 1024 * 1024  # base64 of a ~350 MB file; the customer page states "any size"
 UPLOAD_SLOTS = 3                  # request bodies read at the same time (each can be large)
 DROP_OFF_PAGE = """<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopyPro</title><body style="font-family:Tahoma,sans-serif;text-align:center;padding:60px 20px;color:#334">
@@ -114,8 +114,8 @@ class _Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if owner.locked(ip):
             return self._reject(429, {"ok": False, "error": "locked"})
-        if path.startswith("/s/") and path.endswith("/upload"):     # customer upload from the QR page
-            token = path[3:-len("/upload")].strip("/")
+        if path.startswith("/s/") and path.rsplit("/", 1)[-1] == "upload":   # customer QR page
+            token = path[3:].rsplit("/", 1)[0].strip("/")
             if not owner.drop_ok(token):
                 owner.failed(ip)
                 return self._reject(404, {"ok": False, "error": "drop_off"})
@@ -151,13 +151,15 @@ class _Handler(BaseHTTPRequestHandler):
         self._json(200, res)
 
     def _drop(self, owner, body):
-        """A customer's file: {name, customer, b64}. Link, size and rate were checked before the body was read."""
+        """A customer upload {name, customer, b64}. Link, size and rate were checked before the body was read."""
         try:
             d = json.loads(body or b"{}")
-            name, customer, b64 = str(d["name"])[:120], str(d.get("customer", ""))[:40].strip(), str(d["b64"])
+            if not isinstance(d, dict):
+                raise ValueError
+            res = owner.api.drop_upload(str(d["name"])[:120], str(d.get("customer", ""))[:40].strip(), str(d["b64"]))
         except (ValueError, KeyError, TypeError):
             return self._json(400, {"ok": False, "error": "internal", "detail": "bad request"})
-        self._json(200, owner.api.drop_upload(name, customer, b64))
+        self._json(200, res)
 
 
 class MobileServer:
