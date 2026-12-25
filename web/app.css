@@ -77,7 +77,7 @@ body { background: var(--bg); color: var(--text); font: 14px/1.6 "Cairo", "Segoe
 .side #dropBtn.live .mi { color: var(--ok); }
 
 /* ---------- files workspace: list | preview | quick print ---------- */
-.files-layout { display: grid; grid-template-columns: var(--w-flist, 340px) minmax(0, 1fr) var(--w-qp, 270px); gap: 16px; align-items: start; }
+.files-layout { display: grid; grid-template-columns: min(var(--w-flist, 340px), 33vw) minmax(0, 1fr) min(var(--w-qp, 270px), 20vw); gap: 16px; align-items: start; }
 .qp-head { margin-bottom: 10px; }
 .qprint { position: sticky; top: 0; display: flex; flex-direction: column; gap: 14px; }
 .qprint h3 { margin: 0; }
@@ -140,7 +140,7 @@ tr.grp-row td { padding: 6px 4px 2px; background: transparent !important; border
 [dir=ltr] .tab-count { background-image: linear-gradient(to right, rgba(37,99,235,.22) var(--p, 0%), transparent var(--p, 0%)); }
 /* the preview stays in the middle at every window width; a narrow window only starts the side panes smaller */
 @media (max-width: 1280px) {
-  .files-layout { grid-template-columns: var(--w-flist, 300px) minmax(220px, 1fr) var(--w-qp, 240px); gap: 12px; }
+  .files-layout { grid-template-columns: min(var(--w-flist, 300px), 33vw) minmax(220px, 1fr) min(var(--w-qp, 240px), 20vw); gap: 12px; }
 }
 .flist { position: sticky; top: 0; }
 .flist .table-wrap { max-height: calc(100vh - 366px); }
@@ -612,10 +612,10 @@ html.resizing iframe, html.resizing img { pointer-events: none; }
 b, strong, h1, h2, h3, th, .btn, .chip.on { font-weight: 600; }
 .btn.primary { background: var(--fill); border-color: var(--fill); color: #fff; }
 /* narrower side panes; the preview in the middle gets the room */
-.files-layout { position: relative; grid-template-columns: var(--w-flist, 300px) minmax(0, 1fr) var(--w-qp, 228px); gap: 12px; }
-@media (max-width: 1280px) { .files-layout { grid-template-columns: var(--w-flist, 300px) minmax(220px, 1fr) var(--w-qp, 220px); } }
+.files-layout { position: relative; grid-template-columns: min(var(--w-flist, 300px), 33vw) minmax(0, 1fr) min(var(--w-qp, 228px), 20vw); gap: 12px; }
+@media (max-width: 1280px) { .files-layout { grid-template-columns: min(var(--w-flist, 300px), 33vw) minmax(220px, 1fr) min(var(--w-qp, 220px), 20vw); } }
 /* collapse the file list to a thin rail so the preview gets the room */
-#view .files-layout.flist-off { grid-template-columns: 42px minmax(0, 1fr) var(--w-qp, 228px); }
+#view .files-layout.flist-off { grid-template-columns: 42px minmax(0, 1fr) min(var(--w-qp, 228px), 20vw); }
 .files-layout.flist-off .flist { min-width: 0; padding: 8px 4px; overflow: hidden; }
 .files-layout.flist-off .flist > :not(.fl-head) { display: none; }
 .files-layout.flist-off .fl-head { margin: 0; }
@@ -674,7 +674,7 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 :root #pSend:disabled { opacity: 1; background: var(--line); color: var(--dim); }
 .id-ph { width: 100%; }
 /* nothing open in the viewer: the list takes the free room */
-.files-layout:has(#viewer > .empty) { grid-template-columns: minmax(var(--w-flist, 300px), 1fr) 220px var(--w-qp, 240px); }
+.files-layout:has(#viewer > .empty) { grid-template-columns: minmax(min(var(--w-flist, 300px), 33vw), 1fr) 220px min(var(--w-qp, 240px), 20vw); }
 /* 2.12 workflow: numbered steps, «جديد / طُبع» status, the Inbox counter */
 .step-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; }
 .step-n { flex: none; width: 20px; height: 24px; border-radius: 3px; display: inline-grid; place-items: center;
@@ -819,9 +819,12 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 /* small window (the app's minimum is 1040 px) */
 @media (max-width: 1180px) {
   .view { padding: 14px; }
-  .files-layout { grid-template-columns: var(--w-flist, 280px) minmax(220px, 1fr) var(--w-qp, 196px); gap: 10px; }
+  .files-layout { grid-template-columns: min(var(--w-flist, 280px), 33vw) minmax(220px, 1fr) min(var(--w-qp, 196px), 20vw); gap: 10px; }
   .files-layout .card { padding: 12px; }
   .pst-seg { font-size: 12px; }
   .pst-seg button { padding-inline: 0; }
   .pst-seg .n { padding: 0 3px; }
 }
+/* long side-bar labels wrap instead of being cut off in a narrow side bar */
+.side-foot .btn { white-space: normal; max-width: 100%; text-align: start; line-height: 1.4; }
+.side { overflow-x: hidden; }
