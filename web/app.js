@@ -55,7 +55,7 @@ const I18N = {
   log_hint: ["الإيراد محسوب بأسعار الحاسبة الحالية. المهام الملغاة لا تُحسب.", "Income uses the current calculator prices. Cancelled jobs are not counted."],
   import: ["استيراد ملفات", "Import files"], simulated: ["وضع المحاكاة", "Simulation mode"],
   simulated_hint: ["لا توجد طابعة حقيقية؛ الطباعة تُحفظ كملفات PDF في مجلد المخرجات.", "No real printer; prints are saved as PDFs in the outputs folder."],
-  th_glass: ["زجاجي", "Glass"], th_light: ["فاتح", "Light"], th_dark: ["داكن", "Dark"], th_system: ["الجهاز", "System"],
+  th_light: ["فاتح", "Light"], th_dark: ["داكن", "Dark"], th_system: ["الجهاز", "System"],
   drop_here: ["أفلت الملفات هنا للاستيراد", "Drop files to import"],
   // common
   cancel: ["إلغاء", "Cancel"], close: ["إغلاق", "Close"], confirm: ["تأكيد", "Confirm"], save: ["حفظ", "Save"],
@@ -115,7 +115,7 @@ const I18N = {
   nothing_to_undo: ["لا يوجد ما يمكن التراجع عنه", "Nothing to undo"], cannot_delete_all_pages: ["لا يمكن حذف كل الصفحات؛ احذف الملف بدلاً من ذلك", "Cannot delete every page; delete the file instead"],
   need_two_files: ["اختر ملفين على الأقل", "Select at least two files"],
   ist: ["شكل الوارد", "Inbox look"], ist_d: ["شكل قائمة الملفات في تبويب الوارد", "How the Inbox file list looks"],
-  ist_1: ["رأس بنفسجي", "Purple header"], ist_2: ["داكن", "Dark"], ist_3: ["شريط المصدر", "Source stripe"],
+  ist_1: ["رأس ملوّن", "Colour header"], ist_2: ["داكن", "Dark"], ist_3: ["شريط المصدر", "Source stripe"],
   ist_4: ["مربعات كبيرة", "Big tiles"], ist_5: ["كبسولات", "Pills"], ist_6: ["جدول مخطط", "Striped table"],
   ist_7: ["عمودين", "Two columns"], ist_8: ["لون الحالة", "Status colour"], ist_9: ["أرقام كبيرة", "Big numbers"],
   ist_new: ["جديد", "New"], ist_done: ["مطبوع", "Printed"],
@@ -407,7 +407,7 @@ function modal(title, body, buttons, wide = false) {
   return new Promise((resolve) => {
     const bg = document.createElement("div");
     bg.className = "modal-bg";
-    bg.innerHTML = `<div class="modal ${wide ? "wide" : ""}"><h3>${title}</h3><div class="mbody">${body}</div><div class="btn-row"></div></div>`;
+    bg.innerHTML = `<div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title.replace(/<[^>]*>/g, ""))}"><h3>${title}</h3><div class="mbody">${body}</div><div class="btn-row"></div></div>`;
     const row = $(".btn-row", bg);
     const done = (v) => { bg.remove(); document.removeEventListener("keydown", onKey); resolve(v); };
     for (const b of buttons) {
@@ -429,20 +429,52 @@ const confirmBox = (html, okLabel = t("confirm"), danger = true) =>
   modal(t("confirm"), `<p>${html}</p>`, [{ label: t("cancel"), value: false }, { label: okLabel, value: true, cls: danger ? "primary danger" : "primary" }]);
 
 // ---------------------------------------------------------------- theme & language
-// icons from Windows' own icon font (Segoe MDL2 Assets / Fluent Icons): nothing to download, works offline
-const MI = { home: "E80F", folder: "E8B7", print: "E749", chart: "E9D2", upload: "E898", phone: "E8EA", settings: "E713",
-  doc: "E8A5", page: "E7C3", check: "E73E", list: "EA37", grid: "F0E2", tiles: "ECA5", delete: "E74D", save: "E74E", idcard: "E779",
-  copy: "E8C8", paste: "E77F", add: "E710", zoomin: "E8A3", zoomout: "E71F",
-  view: "E890", send: "E724", chat: "E8BD", calc: "E8EF", brush: "E771", close: "E711", mail: "E715", pause: "E769", play: "E768", rename: "E8AC", more: "E712", rotate: "E7AD", undo: "E7A7", tools: "E90F", select: "E8B3", down: "E70D", history: "E81C",
-  inbox: "E896", log: "E81C", import: "E8E5" };
-// 3D icons: Microsoft Fluent Emoji 3D (MIT), stored in web/icons so they work offline.
-// Small controls (arrows, close, more, view toggles) keep the font glyph: a 3D picture there is noise.
-// Sidebar nav + top-level action icons stay flat monochrome glyphs (enterprise look); richer 3D icons remain inside content panels.
-const MI3 = new Set(["home", "folder", "print", "chart", "upload", "doc", "page", "check", "delete", "save",
-  "copy", "add", "zoomin", "zoomout", "view", "send", "chat", "calc", "brush", "mail", "pause", "play", "rename",
-  "rotate", "undo", "tools", "history"]);
-const mi = (name) => MI3.has(name) ? `<img class="mi mi3" src="icons/${name}.png" alt="" aria-hidden="true">`
-  : `<span class="mi" aria-hidden="true">&#x${MI[name]};</span>`;
+// CopyPro's own icon set: 24x24 line drawings, inline SVG (no files to load, follows the text colour and theme)
+const MI = {
+  folder: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  home: "M4 11l8-7 8 7M6 10v10h12V10",
+  print: "M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z",
+  chart: "M4 20h16M7 16v-5M12 16V6M17 16v-8",
+  upload: "M12 16V4M7 9l5-5 5 5M4 17v3h16v-3",
+  import: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9 14l3 3 3-3",
+  inbox: "M4 13l3-8h10l3 8v6H4zM4 13h5a3 3 0 0 0 6 0h5",
+  phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
+  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  doc: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6",
+  page: "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+  check: "M4 12l5 5L20 6",
+  list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  tiles: "M4 4h16v7H4zM4 15h7v5H4zM15 15h5v5h-5z",
+  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  save: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
+  idcard: "M3 6h18v12H3zM8 9.5a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM5.5 16c.5-1.6 4.5-1.6 5 0M14 10h4M14 14h4",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  paste: "M9 4h6v3H9zM9 5H6v16h12V5h-3",
+  add: "M12 5v14M5 12h14",
+  zoomin: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6M11 8v6",
+  zoomout: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6",
+  view: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  send: "M21 3L10 14M21 3l-7 18-4-7-7-4z",
+  chat: "M4 5h16v11H9l-5 4z",
+  calc: "M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01",
+  brush: "M19 4l-8 9M9 13c-3 0-2 4-5 6 3 2 8 1 8-3 0-1.5-1.5-3-3-3z",
+  close: "M6 6l12 12M18 6L6 18",
+  mail: "M3 6h18v12H3zM3 7l9 7 9-7",
+  pause: "M9 5v14M15 5v14",
+  play: "M8 5l11 7-11 7z",
+  rename: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  rotate: "M20 11a8 8 0 1 0-2 6M20 5v6h-6",
+  undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6",
+  tools: "M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9a4 4 0 0 0-1-1z",
+  select: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12l2 2 4-4",
+  down: "M6 9l6 6 6-6",
+  chevrons: "M7 7l5 5-5 5M13 7l5 5-5 5",
+  history: "M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8L4 8M4 4v4h4",
+  log: "M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8L4 8M4 4v4h4",
+};
+const mi = (name, cls = "") => `<svg class="mi ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MI[name]}"/></svg>`;
 // a dropdown under a button: items are {icon, label, fn, danger, off} or "-" for a divider line
 function popMenu(anchor, items) {
   $$(".pop").forEach((m) => m.remove());
@@ -469,11 +501,12 @@ function popMenu(anchor, items) {
   menu.querySelector("button:not(:disabled)")?.focus();
 }
 // a toolbar button that opens a dropdown: label + small ▾
-const ddBtn = (id, icon, label, extra = "") => `<button class="btn sm" id="${id}" aria-haspopup="menu" ${extra}>${icon ? mi(icon) : ""} ${label} <span class="mi dd">&#xE70D;</span></button>`;
+const ddBtn = (id, icon, label, extra = "") => `<button class="btn sm" id="${id}" aria-haspopup="menu" ${extra}>${icon ? mi(icon) : ""} ${label} ${mi("down", "dd")}</button>`;
 function applyTheme(mode) {
+  if (mode === "glass") mode = "light";   // the glass theme was retired
   try { localStorage.setItem("copypro.theme", mode); } catch (e) { /* private mode */ }
   const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", mode === "glass" ? "glass" : dark ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
   $$("#themeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(S.settings.theme || "light"));
@@ -482,7 +515,7 @@ function applyLang() {
   document.documentElement.lang = LANG;
   document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
   $("#tagline").textContent = S.settings.shop_name || t("tagline");
-  const TAB_IC = { files: "inbox", mobile: "phone", print: "log" };
+  const TAB_IC = { files: "inbox", mobile: "phone", print: "print" };
   $$("#tabs button").forEach((b) => (b.innerHTML = `<span class="ti">${mi(TAB_IC[b.dataset.tab])}</span>${t("tab_" + b.dataset.tab)}`));
   $("#dropBtn").innerHTML = `${mi("phone")} ${t("drop_btn")}`;
   $("#dropBtn").classList.toggle("live", !!S.settings.drop);
@@ -515,7 +548,10 @@ function go(tab) {
   if (tab === "viewer") tab = "files";   // the viewer lives inside the Files tab
   S.tab = tab;
 
-  $$("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  $$("#tabs button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.tab === tab);
+    b.toggleAttribute("aria-current", b.dataset.tab === tab);
+  });
   render();
 }
 function goPrint() { S.psub = "print"; go("print"); }
@@ -605,7 +641,7 @@ function ding() {   // short two-tone chime, no sound file needed
 async function openDrop() {
   const bg = document.createElement("div");
   bg.className = "modal-bg";
-  bg.innerHTML = `<div class="modal"><div class="row"><h3 class="grow" style="margin:0">${mi("phone")} ${t("drop_t")}</h3><button class="icon-btn" data-x>✕</button></div><div id="dropBody"></div></div>`;
+  bg.innerHTML = `<div class="modal"><div class="row"><h3 class="grow" style="margin:0">${mi("phone")} ${t("drop_t")}</h3><button class="icon-btn" data-x aria-label="${t("close")}">${mi("close")}</button></div><div id="dropBody"></div></div>`;
   $("#modalRoot").appendChild(bg);
   const close = () => { bg.remove(); document.removeEventListener("keydown", key); };
   const key = (e) => { if (e.key === "Escape") close(); };
@@ -702,8 +738,8 @@ function openSettings() {
   const d = $("#drawer");
   const grp = (ic, title, body, open = false) =>
     `<details class="group" ${open ? "open" : ""}><summary><span class="g-ic">${ic}</span>${t(title)}</summary><div class="gbody">${body}</div></details>`;
-  d.innerHTML = `<div class="drawer-head"><h2 class="grow">${t("settings")}</h2><button class="icon-btn" id="drClose" title="${t("close")}">✕</button></div>
-    ${grp(mi("view"), "g_look", `<div class="set-grid"><span>${t("theme")}</span><div class="seg" id="themeSeg">${["light", "dark", "system", "glass"]
+  d.innerHTML = `<div class="drawer-head"><h2 class="grow">${t("settings")}</h2><button class="icon-btn" id="drClose" title="${t("close")}" aria-label="${t("close")}">${mi("close")}</button></div>
+    ${grp(mi("view"), "g_look", `<div class="set-grid"><span>${t("theme")}</span><div class="seg" id="themeSeg">${["light", "dark", "system"]
       .map((m) => `<button data-m="${m}">${t("th_" + m)}</button>`).join("")}</div>
       <span>${t("language")}</span><div class="seg" id="langSeg"><button data-l="ar">العربية</button><button data-l="en">English</button></div>
       <span>${t("ist")}</span><div><div class="ist-pick" id="istPick" role="radiogroup" aria-label="${t("ist")}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
@@ -815,7 +851,7 @@ function drawFileList() {
   $("#sub").innerHTML = `<div class="files-layout${flCol ? " flist-off" : ""}">
   <section class="card flist ist-${istNow()}">
     <div class="row fl-head"><h3 class="step-h grow">${stepH(1, "step_pick")}</h3>
-      <button class="icon-btn" id="flHide" title="${t(flCol ? "fl_show" : "fl_hide")}" aria-label="${t(flCol ? "fl_show" : "fl_hide")}">»</button>
+      <button class="icon-btn" id="flHide" title="${t(flCol ? "fl_show" : "fl_hide")}" aria-label="${t(flCol ? "fl_show" : "fl_hide")}">${mi("chevrons")}</button>
       <button class="icon-btn" id="viewTgl"></button>
       <button class="icon-btn" id="flMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button></div>
     <div class="seg pst-seg" id="pst" role="tablist" aria-label="${t("pst_work")}"></div>

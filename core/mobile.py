@@ -15,9 +15,10 @@ from .errors import AppError
 ALLOWED = {"m_init", "m_upload", "files", "file_info", "page_img", "printers", "printer_caps", "summary", "print",
            "preview", "preview_img", "jobs", "job_action"}
 STATIC = {"/": "mobile.html", "/mobile.html": "mobile.html", "/mobile.js": "mobile.js", "/mobile.css": "mobile.css",
-          "/manifest.json": "manifest.json", "/icon.png": "icon.png", "/fonts/ZainPC.ttf": "fonts/ZainPC.ttf"}
+          "/manifest.json": "manifest.json", "/icon.png": "icon.png", **{f"/fonts/cairo-{s}-{w}-normal.woff2": f"fonts/cairo-{s}-{w}-normal.woff2"
+             for s in ("arabic", "latin") for w in (400, 700)}}
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-         ".json": "application/manifest+json", ".png": "image/png", ".ttf": "font/ttf"}
+         ".json": "application/manifest+json", ".png": "image/png", ".woff2": "font/woff2"}
 MAX_BODY = 150 * 1024 * 1024      # base64 upload of a ~110 MB file
 MAX_FAILS, LOCK_SECONDS = 8, 60   # wrong PINs from one address before it is locked out for a while
 DROP_PER_MINUTE = 30              # customer uploads per phone per minute
@@ -93,7 +94,7 @@ class _Handler(BaseHTTPRequestHandler):
         f = owner.web / rel if rel else None
         if not f or not f.is_file():
             return self._send(404, b"not found", "text/plain")
-        self._send(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"), cache=f.suffix == ".ttf")
+        self._send(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"), cache=f.suffix == ".woff2")
 
     def _reject(self, code, obj):
         self.close_connection = True          # the body was never read: do not reuse the connection

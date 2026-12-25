@@ -1,20 +1,14 @@
-@font-face { font-family: "ZainPC"; src: url("fonts/ZainPC.ttf") format("truetype"); font-display: swap; }
-:root {
-  --bg: #f3f5f8; --panel: #ffffff; --panel2: #f7f9fb; --line: #e1e6ec; --text: #17202b; --dim: #667386;
-  --accent: #14788c; --accent2: #e3f2f5; --ok: #1f8a4c; --ok-bg: #e4f5ea; --warn: #a86400; --warn-bg: #fff2dc;
-  --err: #c0362c; --err-bg: #fde8e6; --onaccent: #fff;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1420; --panel: #171e2c; --panel2: #1d2536; --line: #2a3447; --text: #e7ecf3; --dim: #93a0b4;
-    --accent: #3cb6cc; --accent2: #173540; --ok: #4cc07a; --ok-bg: #163324; --warn: #f0a640; --warn-bg: #3a2a12;
-    --err: #ff7468; --err-bg: #3d1a18; --onaccent: #0f1420;
-    color-scheme: dark;
-  }
-}
+@font-face { font-family: "Cairo"; font-weight: 400; font-display: swap; src: url("fonts/cairo-arabic-400-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200E, U+2010-2011; }
+@font-face { font-family: "Cairo"; font-weight: 700; font-display: swap; src: url("fonts/cairo-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200E, U+2010-2011; }
+@font-face { font-family: "Cairo"; font-weight: 400; font-display: swap; src: url("fonts/cairo-latin-400-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+@font-face { font-family: "Cairo"; font-weight: 700; font-display: swap; src: url("fonts/cairo-latin-700-normal.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+2212; }
+/* same tokens as the desktop app (docs/design-system.md) */
+:root { --bg: #f1f2f4; --panel: #fff; --panel2: #f6f7f9; --line: #dde0e6; --line2: #bfc4ce; --text: #141a26; --dim: #525b6d;
+  --accent: #1e4bd1; --accent2: #e8edfb; --onaccent: #fff; --ok: #11704a; --ok-bg: #e3f2ea; --warn: #855000; --warn-bg: #fcefd2; --err: #bc2232; --err-bg: #fbe7e9; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101218; --panel: #171a22; --panel2: #1d212b; --line: #2b303c; --line2: #454c5c; --text: #eceef3; --dim: #a3abbb;
+  --accent: #8fabff; --accent2: #202c52; --onaccent: #101218; --ok: #56cf8c; --ok-bg: #112e20; --warn: #edc064; --warn-bg: #3a2d08; --err: #f37a85; --err-bg: #401318; color-scheme: dark; } }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "ZainPC", "Segoe UI", Tahoma, sans-serif; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "Cairo", "Segoe UI", Tahoma, sans-serif; }
 body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 button, input, select { font: inherit; color: inherit; }
 .hidden { display: none !important; }
@@ -46,7 +40,9 @@ h3 { margin: 0 0 10px; font-size: 16px; }
 .upload label { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px; border-radius: 14px;
   border: 2px dashed var(--accent); background: var(--accent2); color: var(--accent); font-weight: 700; cursor: pointer; text-align: center; }
 .upload label span { font-size: 26px; }
-.upload input { display: none; }
+.upload input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.upload label:focus-within, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ic { width: 1.25em; height: 1.25em; flex: none; vertical-align: -.25em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .progress { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 10px; }
 .progress i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 
@@ -103,3 +99,5 @@ select, input[type=text], input[type=tel] { width: 100%; min-height: 44px; borde
 .toast { position: fixed; inset-inline: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30; background: var(--text); color: var(--bg);
   border-radius: 12px; padding: 12px 14px; text-align: center; }
 .toast.err { background: var(--err); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -50,7 +50,7 @@ function showPin(msg = "") {
   closeSheet();
   $("#tabs").classList.add("hidden");
   $("#view").innerHTML = `<form class="pin card" id="pinForm"><img src="icon.png" alt=""><h3>الاتصال بـ CopyPro</h3>
-    <p class="dim">اكتب الرمز الظاهر في برنامج CopyPro على الحاسبة: ⚙ الإعدادات ← الموبايل</p>
+    <p class="dim">اكتب الرمز الظاهر في برنامج CopyPro على الحاسبة: الإعدادات ← الموبايل</p>
     <input type="tel" id="pinIn" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" value="">
     ${msg ? `<p class="badge err">${esc(msg)}</p>` : ""}
     <button class="btn primary big">دخول</button></form>`;
@@ -82,8 +82,8 @@ $("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) go(b.
 async function viewFiles() {
   $("#view").innerHTML = `<section class="card"><h3>إرسال ملف للطباعة</h3>
     <div class="upload">
-      <label><span>📷</span>تصوير<input type="file" id="upCam" accept="image/*" capture="environment"></label>
-      <label><span>📎</span>اختيار ملفات<input type="file" id="upFile" multiple
+      <label><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></span>تصوير<input type="file" id="upCam" accept="image/*" capture="environment"></label>
+      <label><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 17v3h16v-3"/></svg></span>اختيار ملفات<input type="file" id="upFile" multiple
         accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,.doc,.docx,.rtf,.odt,.txt,.xls,.xlsx,.csv,.ods,.ppt,.pptx,.pps,.ppsx,.odp,image/*,application/pdf"></label>
     </div><div id="upState" class="hidden"><small id="upTxt" class="dim"></small><div class="progress"><i id="upBar" style="width:0"></i></div></div></section>
     <section class="card"><h3>آخر الملفات</h3><div class="list" id="fileList"><div class="empty">…</div></div></section>`;
@@ -160,7 +160,7 @@ async function openPrint(fid) {
       <div class="field"><span>الوجهين</span>${seg("duplex", [["none", "وجه واحد"], ["long", "وجهين"]])}</div>
       <div class="field"><span>الصفحات (${f.pages})</span>${seg("range", [["all", "الكل"], ["custom", "تحديد"]])}
         <input type="text" id="pRange" class="${o.range === "custom" ? "" : "hidden"}" inputmode="numeric" dir="ltr" placeholder="مثال: 1-3,5"></div>
-      <div class="btn-row"><button class="btn" id="pPreview">👁 معاينة</button><button class="btn primary" id="pSend" disabled>⎙ اطبع</button></div>
+      <div class="btn-row"><button class="btn" id="pPreview"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg> معاينة</button><button class="btn primary" id="pSend" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg> اطبع</button></div>
     </div>`;
   s.classList.remove("hidden");
   s.scrollTop = 0;
