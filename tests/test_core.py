@@ -41,6 +41,33 @@ def expect_error(code, fn, *a, **kw):
     raise AssertionError(f"expected {code}")
 
 
+def test_cut_helpers():
+    """Corners nudged off the sheet snap back to its edges; a missing model file is not an error."""
+    import numpy as np
+    import cv2
+    from core import docclean
+    true = [[300, 200], [1250, 320], [1150, 1000], [220, 880]]
+    a = np.full((1200, 1600, 3), 60, np.uint8)
+    cv2.fillPoly(a, [np.int32(true)], (235, 235, 235))
+    off = [[x + dx, y + dy] for (x, y), (dx, dy) in zip(true, [(7, -6), (-6, -7), (-7, 6), (6, 7)])]
+    r = docclean.refine(Image.fromarray(a), off)
+    assert np.abs(np.float32(r) - docclean.order_corners(true)).max() <= 3, r
+    saved, docclean.MODEL = docclean.MODEL, docclean.MODEL.with_name("missing.onnx")
+    try:
+        assert docclean.ai_mask(Image.fromarray(a)) is None and docclean.find_paper(Image.fromarray(a)) is not None
+    finally:
+        docclean.MODEL = saved
+
+
+def test_heic(tmp):
+    """iPhone photos come in as JPEG."""
+    from pillow_heif import from_pillow
+    st = Store(tmp / "heic")
+    from_pillow(Image.new("RGB", (300, 200), (200, 50, 50))).save(tmp / "b.heic")
+    f = st.import_path(tmp / "b.heic")["file"]
+    assert f["name"].endswith(".jpg") and f["kind"] == "image", f
+
+
 def test_docclean(src):
     """«تنظيف» options: the paper found in a table photo, a tilted scan levelled, «ذكي», holes, specks, A4."""
     import numpy as np
@@ -133,8 +160,8 @@ def test_all():
     img = st.import_path(src / "b.jpg")["file"]
     assert img["kind"] == "image"
     assert img["area"] is None                           # new files go to «الوارد»
-    st.set_area([img["id"]], "ids")                      # an ID-card photo: kept out of the Inbox
-    assert st.get_file(img["id"])["area"] == "ids"
+    st.set_area([img["id"]], "mobile")                   # moved to «الموبايل»
+    assert st.get_file(img["id"])["area"] == "mobile"
     st.set_area([img["id"]], None)
     expect_error("bad_value", st.set_area, [img["id"]], "x")
     (src / "x.exe").write_bytes(b"x")
@@ -303,6 +330,8 @@ def test_all():
         assert b[:2] == a2[:2] == b"\xff\xd8" and info["quad"] is None and not info["changed"], info
     assert pdftools.clean_preview(dk["path"], 0, "auto", 300)[2]["mode"] == "whiten"
     test_docclean(src)
+    test_cut_helpers()
+    test_heic(src)
     cf = st.clean_pages(dk["id"], [], "whiten")
     assert cf["kind"] == "pdf" and cf["pages"] == 1 and st.undo_count(dk["id"]) == 1
     px = pymupdf.open(cf["path"])[0].get_pixmap(dpi=40, colorspace=pymupdf.csGRAY)
@@ -350,16 +379,6 @@ def test_all():
     two = [f["id"] for f in st.list_files()][:2]
     assert api.save_as(two[:1])["data"] == str(out_dir) and api.save_as(two)["ok"]
     assert len(list(out_dir.iterdir())) == 3            # the second copy of the first file got a new name
-
-    # IDs tab's own import: pictures go to «الهويات», and the same photo again is not a «مكرر»
-    class PickWin:
-        def create_file_dialog(self, kind, **kw):
-            return (str(src / "b.jpg"),)
-    api._window = PickWin()
-    for _ in range(2):
-        r = api.id_import_dialog()["data"][0]
-        assert r["status"] == "ok" and st.get_file(r["file"]["id"])["area"] == "ids", r
-    api._window = FakeWin()
 
     st.update_settings({"mobile": True, "mobile_pin": "123456"})
     srv.start(0)
@@ -457,7 +476,7 @@ def test_all():
     assert st.stats()["jobs_today"] >= 1
     hist = st.jobs_between(0, 1e12)              # «السجل» tab
     assert hist and hist[0]["created"] >= hist[-1]["created"] and st.jobs_between(0, 1) == []
-    assert st.delete_all() == 8   # 4 imported + 1 opened + 1 from the phone + 1 from a customer + 2 from the IDs import, 1 removed by auto-clean
+    assert st.delete_all() == 6   # 4 imported + 1 opened + 1 from the phone + 1 from a customer, 1 removed by auto-clean
     assert not any(st.undo_dir.iterdir())
 
     # «حذف المطبوع تلقائياً»: a printed file goes after AUTO_DELETE_SEC, a file printing again waits

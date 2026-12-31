@@ -507,29 +507,8 @@ td.acts .del-btn { margin-inline-start: 4px; }
 }
 
 /* ---------- ID cards on A4 («الهويات») ---------- */
-.ids-top { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
-.ids-top .field { margin: 0; }
-.ids-grid { display: grid; grid-template-columns: var(--w-ids-ph, 260px) minmax(300px, 1fr) var(--w-ids-sh, 380px); gap: 14px; align-items: start; margin-top: 14px; }
-.id-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 70vh; overflow: auto; }
-.id-ph { border: 1px solid var(--line); background: var(--panel2); border-radius: 10px; padding: 4px; cursor: pointer; color: var(--text); min-width: 0; }
-.id-ph:hover { border-color: var(--accent); }
-.id-ph img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--line); display: block; }
-.id-ph small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--dim); }
-.id-ph.busy, .btn.busy { opacity: .55; cursor: progress; }
-.id-row { border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin-bottom: 10px; background: var(--panel2); }
-.id-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-.id-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.id-cell { position: relative; }
-.id-cell img { width: 100%; aspect-ratio: 86 / 54; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; display: block; }
-.id-cell.none { display: grid; place-items: center; aspect-ratio: 86 / 54; border: 1px dashed var(--line); border-radius: 6px; color: var(--dim); font-size: 13px; text-align: center; padding: 6px; }
-.id-cell .badge { position: absolute; top: 6px; inset-inline-start: 6px; }
-.id-acts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.btn.busy { opacity: .55; cursor: progress; }
 .btn.on { background: var(--accent2); border-color: var(--accent); color: var(--accent); }
-.id-pages { display: grid; gap: 12px; max-width: 420px; margin: 0 auto; }
-.id-page { position: relative; aspect-ratio: 210 / 297; background: #fff; border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--shadow); overflow: hidden; touch-action: none; }
-.id-slot { position: absolute; object-fit: fill; outline: .5px solid #999; cursor: grab; user-select: none; }
-.id-slot.drag { cursor: grabbing; outline: 2px solid var(--accent); z-index: 2; }
-.id-ghost { position: absolute; border: 1px dashed rgba(0, 0, 0, .18); border-radius: 3px; }
 .id-menu { position: fixed; z-index: 50; min-width: 170px; padding: 6px; border-radius: 10px; background: var(--panel); color: var(--text);
   border: 1px solid var(--line); box-shadow: var(--float); display: grid; gap: 2px; }
 .id-menu button { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: none; border-radius: 6px; background: none;
@@ -543,43 +522,10 @@ td.acts .del-btn { margin-inline-start: 4px; }
 .pop { min-width: 190px; padding: 4px; border-radius: var(--rp); }
 .pop button { padding: 6px 10px; font-size: 13.5px; }
 .btn .mi.dd { font-size: 9px; margin-inline-start: 2px; color: var(--dim); }
-.id-move { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px; border-block: 1px solid var(--line); }
-.id-move span { display: flex; gap: 2px; direction: ltr; }
-.id-move button { padding: 4px 8px; }
-.id-copies { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--dim); }
-.id-copies input { width: 52px; padding: 3px 6px; }
-.id-crop { position: relative; direction: ltr; touch-action: none; user-select: none; width: fit-content; margin: 0 auto; }
-.id-crop img { display: block; max-width: 100%; max-height: 62vh; }   /* the box is exactly the image: handles in % line up */
-.id-crop svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.id-crop polygon { fill: rgba(30, 75, 209, .16); stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
-.id-crop i { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); cursor: move; touch-action: none; }
-.id-size { gap: 6px; align-items: center; margin: 6px 0; }
-.id-size input { width: 80px; }
-.id-ph-w { position: relative; }
-.id-ph-del { position: absolute; top: 4px; inset-inline-end: 4px; width: 26px; height: 26px; border-radius: 50%; border: none;
-  background: rgba(220, 60, 50, .9); color: #fff; cursor: pointer; display: grid; place-items: center; font-size: 13px; }
-.id-q { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.id-q .q { font-size: 11.5px; line-height: 1.4; padding: 2px 7px; border-radius: 999px; background: var(--card2, rgba(127,127,127,.12)); }
-.id-q .q.ok { color: #1c8a4a; background: rgba(28, 138, 74, .12); }
-.id-q .q.warn { color: #a8670b; background: rgba(230, 150, 20, .15); }
-.id-q .q.bad { color: #c0322f; background: rgba(220, 60, 50, .14); font-weight: 600; }
-.id-loupe { position: absolute; top: 8px; width: 130px; height: 130px; border-radius: 50%; border: 3px solid #fff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, .35); background-repeat: no-repeat; pointer-events: none; }
-.id-loupe::before, .id-loupe::after { content: ""; position: absolute; background: rgba(30, 75, 209, .9); }
-.id-loupe::before { left: 50%; top: 18%; bottom: 18%; width: 1px; }
-.id-loupe::after { top: 50%; left: 18%; right: 18%; height: 1px; }
-.id-crop-tools { gap: 6px; align-items: center; margin-top: 8px; }
-.id-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.id-cmp figure { margin: 0; }
-.id-cmp img { width: 100%; max-height: 55vh; object-fit: contain; background: #fff; border: 1px solid var(--line); border-radius: 6px; display: block; }
-.id-cmp figcaption { text-align: center; font-size: 13px; color: var(--dim); margin-top: 4px; }
-@media (max-width: 640px) { .id-cmp { grid-template-columns: 1fr; } }
-.id-tune-img { display: block; max-width: 100%; max-height: 220px; margin: 0 auto 10px; border-radius: 6px; }
 .modal input[type="range"] { width: 100%; }
-@media (max-width: 1100px) { .ids-grid { grid-template-columns: 1fr 1fr; } .ids-grid > :last-child { grid-column: 1 / -1; } .ids-grid .resizer { display: none; } }
 
 /* ---------- drag handles between panes (resizable() in app.js) ---------- */
-#pform, .ids-grid > section { position: relative; }
+#pform { position: relative; }
 .resizer { position: absolute; top: 0; bottom: 0; width: 12px; z-index: 6; cursor: col-resize; touch-action: none; }
 .resizer.end { inset-inline-end: -14px; }
 .resizer.start { inset-inline-start: -14px; }
@@ -676,7 +622,6 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 .vhead .cmdbar .sep { margin: 0 2px; }
 .vhead .cmdbar .zoom output { min-width: 40px; }
 :root #pSend:disabled { opacity: 1; background: var(--line); color: var(--dim); }
-.id-ph { width: 100%; }
 /* nothing open in the viewer: the list takes the free room */
 .files-layout:has(#viewer > .empty) { grid-template-columns: minmax(min(var(--w-flist, 300px), 33vw), 1fr) 220px min(var(--w-qp, 240px), 20vw); }
 /* 2.12 workflow: numbered steps, «جديد / طُبع» status, the Inbox counter */

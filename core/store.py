@@ -52,11 +52,6 @@ DEFAULTS = {
     "setup_done": False,       # the first-run wizard ran (or was skipped)
     "prices": {"mono1": 250, "mono2": 375, "color1": 1000, "color2": 1750,
                "lamination": 1000, "spiral": 2000, "currency": "د.ع"},
-    # ID cards on A4 (core/idcards.py): kind -> [width mm, height mm, sides]. residence/ration are placeholders until measured.
-    "id_sizes": {"unified": [86, 54, 2], "passport": [125, 88, 1], "residence": [86, 54, 2], "ration": [125, 88, 2]},
-    "id_spacing": {"margin": 5, "gap": 4},   # mm: page edge to card, card to card
-    "id_front": "right",                     # front side's place on a row: right | left
-    "id_cut_lines": True,                    # thin grey frame around each card on the sheet, to cut along
     "inbox_style": 1,                        # look of the «الوارد» file list: 1-9 (web/app.css .ist-N)
 }
 
@@ -112,7 +107,7 @@ class Store:
             self.db.execute("ALTER TABLE files ADD COLUMN printed REAL")
             self.db.execute("UPDATE files SET printed=0")
             self.db.commit()
-        # 2.16: which tab owns the file: NULL = «الوارد», "ids" = photos for «الهويات» (kept out of the Inbox)
+        # which tab owns the file: NULL = «الوارد», "mobile" = «الموبايل» ("ids" rows from the old ID tab show in «الوارد»)
         if "area" not in {r[1] for r in self.db.execute("PRAGMA table_info(files)")}:
             self.db.execute("ALTER TABLE files ADD COLUMN area TEXT")
             self.db.commit()
@@ -126,11 +121,9 @@ class Store:
         try:
             saved = json.loads(self.settings_path.read_text("utf-8"))
             prices = {**s["prices"], **saved.pop("prices", {})}
-            id_sizes = {**s["id_sizes"], **saved.pop("id_sizes", {})}
-            id_spacing = {**s["id_spacing"], **saved.pop("id_spacing", {})}
             saved.setdefault("setup_done", True)   # a PC set up before the wizard existed never sees it
             s.update(saved)
-            s["prices"], s["id_sizes"], s["id_spacing"] = prices, id_sizes, id_spacing
+            s["prices"] = prices
         except (OSError, ValueError):
             pass
         return s
@@ -143,17 +136,12 @@ class Store:
             for k, v in changes.items():
                 if k not in DEFAULTS:
                     raise AppError("bad_value", k)
-                if k in ("prices", "id_sizes", "id_spacing"):
+                if k == "prices":
                     v = {**self._settings[k], **v}
-                if k == "id_spacing" and not all(
-                        isinstance(v.get(n), (int, float)) and 0 <= v[n] <= 30 for n in ("margin", "gap")):
-                    raise AppError("bad_value", k)   # mm; same limits as idcards.SPACING_MAX
                 if (k == "shop_name" and (not isinstance(v, str) or len(v) > 60)) or (k == "setup_done" and not isinstance(v, bool)):
                     raise AppError("bad_value", k)
                 if k == "prices" and not all(isinstance(v.get(n), (int, float)) and 0 <= v[n] <= 10 ** 7
                                              for n in ("mono1", "mono2", "color1", "color2")):
-                    raise AppError("bad_value", k)
-                if (k == "id_front" and v not in ("right", "left")) or (k == "id_cut_lines" and not isinstance(v, bool)):
                     raise AppError("bad_value", k)
                 if k == "inbox_style" and (type(v) is not int or not 1 <= v <= 9):
                     raise AppError("bad_value", k)
@@ -415,7 +403,7 @@ class Store:
             return cur.lastrowid
 
     def set_area(self, ids, area):
-        if area not in (None, "ids", "mobile"):
+        if area not in (None, "mobile"):
             raise AppError("bad_value", "area")
         with self.lock:
             self.db.executemany("UPDATE files SET area=? WHERE id=?", [(area, int(i)) for i in ids])
