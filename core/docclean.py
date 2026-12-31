@@ -52,26 +52,36 @@ def _sheet_quad(mask):
 
 def find_paper(img):
     """The sheet's 4 corners (0-1 of the width/height) in a photo of a page on a table, or None for a flat scan.
-    The u2netp cut-out model goes first (idcards.detect), then the edge search; a quad only counts as paper when
-    what lies outside it is darker than the paper (a table), not more white page (a box drawn on a scan)."""
+    Two looks at the photo: the u2netp cut-out model (idcards.ai_mask, 0.3 s) and the brightest big shape (~10 ms).
+    The model can stop short of the sheet's edges, so when the bright shape holds the model's quad and is bigger,
+    it is the sheet. A quad only counts as paper when what lies outside it is darker than the paper (a table),
+    not more white page (a box drawn on a scan)."""
     small = img.convert("RGB")
     small.thumbnail((DETECT_PX, DETECT_PX))
     w, h = small.size
     g = np.asarray(small.convert("L"))
-    # fast: the cut-out model (0.3 s), else the brightest big shape (the sheet on a darker table, ~10 ms).
+    _, light = cv2.threshold(cv2.GaussianBlur(g, (9, 9), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     # The slow edge search of the ID cards (~2 s) is not worth it here: a flat scan always ended there.
-    q = None
     mask = idcards.ai_mask(small)
-    if mask is not None:
-        q = _sheet_quad(mask)
+    model = None if mask is None else _paper_quad(small, g, mask)
+    bright = _paper_quad(small, g, light)
+    q = model
+    if bright is not None and (model is None or (cv2.contourArea(bright) > cv2.contourArea(model)
+            and cv2.intersectConvexConvex(model, bright)[0] >= .95 * cv2.contourArea(model))):
+        q = bright
     if q is None:
-        _, light = cv2.threshold(cv2.GaussianBlur(g, (9, 9), 0), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        q = _sheet_quad(light)
+        return None
+    return [[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in idcards.order_corners(q)]
+
+
+def _paper_quad(small, g, mask):
+    """The mask's sheet with its sides snapped to the real edges, or None when it does not pass for paper."""
+    q = _sheet_quad(mask)
     if q is None:
         return None
     q = np.float32(idcards.refine(small, q))
-    share = cv2.contourArea(q) / (w * h)
-    if not .25 <= share <= .95:
+    h, w = g.shape
+    if not .25 <= cv2.contourArea(q) / (w * h) <= .95:
         return None
     inside = np.zeros((h, w), np.uint8)
     cv2.fillPoly(inside, [np.int32(np.round(q))], 255)
@@ -79,7 +89,7 @@ def find_paper(img):
     outer = cv2.dilate(inside, np.ones((15, 15), np.uint8)) == 0
     if outer.sum() < .02 * w * h or np.median(g[outer]) > np.median(g[inner]) - 25:
         return None
-    return [[round(float(x) / w, 4), round(float(y) / h, 4)] for x, y in idcards.order_corners(q)]
+    return q
 
 
 def warp_quad(a, quad):
