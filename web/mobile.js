@@ -133,7 +133,7 @@ function closeSheet() { sheet().classList.add("hidden"); sheet().innerHTML = "";
 const printerName = (n) => (n === SIM ? "محاكاة (حفظ PDF)" : n);
 function jobPrice(s) {
   const P = INFO.prices, k = s.color ? "color" : "mono";
-  return Math.round((s.one_sided * (+P[k + "1"] || 0) + s.two_sided * (+P[k + "2"] || 0)) / 250) * 250;
+  return Math.ceil((s.one_sided * (+P[k + "1"] || 0) + s.two_sided * (+P[k + "2"] || 0)) / 250) * 250;
 }
 async function openPrint(fid) {
   let f;

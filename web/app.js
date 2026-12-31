@@ -313,7 +313,7 @@ const I18N = {
   calc_line_mono1: ["عادي — وجه واحد", "B&W — one side"], calc_line_mono2: ["عادي — وجهين (ورقة)", "B&W — two sides (sheet)"],
   calc_line_color1: ["ملون — وجه واحد", "Color — one side"], calc_line_color2: ["ملون — وجهين (ورقة)", "Color — two sides (sheet)"],
   calc_lamination: ["تغليف", "Lamination"], calc_spiral: ["سبايرول", "Spiral binding"], calc_extra: ["إضافي / خصم (−)", "Extra / discount (−)"],
-  calc_total: ["المبلغ الكلي", "Total"], calc_exact: ["قبل التقريب: {v}", "Before rounding: {v}"], calc_rounded: ["مقرّب لأقرب 250", "rounded to nearest 250"],
+  calc_total: ["المبلغ الكلي", "Total"], calc_exact: ["قبل التقريب: {v}", "Before rounding: {v}"], calc_rounded: ["مقرّب للأعلى لأقرب 250", "rounded up to 250"],
   calc_copy: ["نسخ المبلغ", "Copy total"], calc_copied: ["تم نسخ المبلغ", "Total copied"], calc_reset: ["تصفير", "Reset"],
   calc_prices: ["الأسعار", "Prices"], pr_title: ["أسعار المكتب", "Shop prices"],
   pr_mono1: ["سعر الوجه — عادي", "One side — B&W"], pr_mono2: ["سعر الوجهين — عادي (للورقة)", "Two sides — B&W (per sheet)"],
@@ -401,6 +401,7 @@ function toast(msg, kind = "", action = null, ms = 2500) {
   }
   ms = Math.min(ms, action ? 5000 : kind === "err" ? 4000 : 2500);   // short and quiet: errors and offers stay a little longer
   $("#toasts").appendChild(el);
+  $$("#toasts .toast:not(.err)").slice(0, -2).forEach((x) => x.remove());   // files arriving together must not cover the pages
   setTimeout(() => el.remove(), ms);
 }
 function modal(title, body, buttons, wide = false) {
@@ -466,6 +467,8 @@ const MI = {
   rename: "M4 20l1-4L16 5l3 3L8 19zM14 7l3 3",
   more: "M5 12h.01M12 12h.01M19 12h.01",
   rotate: "M20 11a8 8 0 1 0-2 6M20 5v6h-6",
+  rotleft: "M4 11a8 8 0 1 1 2 6M4 5v6h6",
+  flip: "M12 4v16M8 8l4-4 4 4M8 16l4 4 4-4",
   undo: "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6",
   tools: "M14 6a4 4 0 0 0 5 5l-9 9a2.8 2.8 0 0 1-4-4l9-9a4 4 0 0 0-1-1z",
   select: "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12l2 2 4-4",
@@ -613,8 +616,8 @@ const FTYPES = [[/^(docx?|dotx?|docm|rtf|odt)$/, "W", "#185abd"], [/^(pptx?|ppsx
 function fileIcon(f) {
   const ext = ((f.orig || f.name).split(".").pop() || "").toLowerCase();
   const [, lbl, c] = FTYPES.find(([re]) => re.test(ext)) || [0, f.kind === "pdf" ? "PDF" : "IMG", f.kind === "pdf" ? "#e5252a" : "#0f9d8a"];
-  return `<svg class="fi" viewBox="0 0 26 32" aria-hidden="true"><path d="M3 1h14l8 8v20a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#fff" stroke="#d9d6e8"/>
-    <path d="M17 1v6a2 2 0 0 0 2 2h6" fill="#eceaf5" stroke="#d9d6e8"/><rect y="16" width="20" height="11" rx="2" fill="${c}"/>
+  return `<svg class="fi" viewBox="0 0 26 32" aria-hidden="true"><path d="M3 1h14l8 8v20a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z" fill="#fff" stroke="#c8ccd4"/>
+    <path d="M17 1v6a2 2 0 0 0 2 2h6" fill="#e8eaee" stroke="#c8ccd4"/><rect y="16" width="20" height="11" rx="2" fill="${c}"/>
     <text x="10" y="24.2" font-size="${lbl.length > 1 ? 6.5 : 8}" font-weight="700" fill="#fff" text-anchor="middle" font-family="Segoe UI,Arial">${lbl}</text></svg>`;
 }
 
@@ -658,7 +661,7 @@ async function openDrop() {
           + `<div class="row"><code class="ltr grow mob-url">${esc(d.name_url)}</code><button class="btn sm" data-copy>${t("copy")}</button></div>`
           : `<p class="note">${t("mob_no_net")}</p>`)
         + `<div class="btn-row" style="margin-top:12px"><button class="btn primary" id="dPoster" ${d.qr ? "" : "disabled"}>${mi("print")} ${t("drop_poster")}</button>
-          <button class="btn ghost" id="dNew">↻ ${t("drop_new")}</button></div>
+          <button class="btn ghost" id="dNew">${mi("rotate")} ${t("drop_new")}</button></div>
           <p class="hint">${t("drop_hint")}</p>` : "");
     const save = async (k, v) => {
       try { await saveSetting({ [k]: v }, false); } catch (_) { /* redraw shows the real state */ }
@@ -872,7 +875,7 @@ function drawFileList() {
       <button class="hidden" id="mergeSel">${t("merge_short")}</button>
       <button class="hidden" id="saveSel" aria-label="${t("save_as")}" title="${t("save_as")}">${mi("save")}</button>
       <button class="hidden danger" id="delSel">${mi("delete")}</button>
-      <button class="hidden" id="selNone" aria-label="${t("sel_none")}" title="${t("sel_none")}">✕</button>
+      <button class="hidden" id="selNone" aria-label="${t("sel_none")}" title="${t("sel_none")}">${mi("close")}</button>
     </div>
     <div id="daySum" class="small dim fl-sum"></div>
   </section>
@@ -1007,7 +1010,7 @@ function fileGroups(list) {
   return { byFirst, byKey };
 }
 const pstBadge = (f) => isNew(f) ? `<span class="badge warn pst">${t("st_new")}</span>`
-  : f.printed > 0 ? `<span class="badge ok pst" title="${fmtTime(f.printed)}">${t("st_printed")} ✓</span>` : "";
+  : f.printed > 0 ? `<span class="badge ok pst" title="${fmtTime(f.printed)}">${t("st_printed")}</span>` : "";
 function drawRows() {
   const rows = $("#rows");
   if (!rows) return;
@@ -1026,7 +1029,7 @@ function drawRows() {
     if (!g) return "";
     const on = g.ids.every((i) => S.ticked.includes(i));
     const btn = `<button type="button" class="fgroup ${on ? "on" : ""}" data-grp="${g.key}" aria-pressed="${on}">
-      <span class="fg-ava" aria-hidden="true">${esc(g.who.slice(0, 1))}</span>
+      <span class="fg-ava" aria-hidden="true">${g.named ? esc(g.who.slice(0, 1)) : mi("chat")}</span>
       <span class="fg-txt"><b>${esc(g.who)}</b><small>${g.named ? t("grp_meta", { src: srcLabel(g.source), n: g.ids.length, time: fmtShort(g.time) })
         : t("grp_meta_n", { n: g.ids.length, time: fmtShort(g.time) })}</small></span>
       <span class="fg-pick">${on ? t("grp_unpick") : t("grp_pick")}</span></button>`;
@@ -1052,7 +1055,7 @@ function drawRows() {
     return sep + head(f, false) + `<tr data-id="${f.id}" data-src="${f.source}" class="${f.id === S.current ? "cur" : ""} ${isNew(f) ? "st-new" : "st-done"}">
       <td><input type="checkbox" class="tick" ${n >= 0 ? "checked" : ""}></td><td class="tick-no">${n >= 0 ? n + 1 : ""}</td>
       <td class="fname" title="${esc(f.name)}">${fileIcon(f)}<div class="fn"><span>${esc(f.name)}</span>${pstBadge(f)}
-        <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")} · ${fmtSize(f.size)}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtShort(f.created)}</small></div></td>
+        <small class="dim" title="${fmtTime(f.created)}">${f.pages} ${t("pages")}${f.source !== "manual" ? ` · ${srcLabel(f.source)}` : ""} · ${fmtSize(f.size)} · ${fmtShort(f.created)}</small></div></td>
       <td class="acts"><button class="icon-btn danger" data-act="del" title="${t("delete")}" aria-label="${t("delete")}">${mi("delete")}</button></td></tr>`;
   }).join("") || `<tr><td colspan="4" class="empty">${S.inbox.length ? t("no_match") : t("no_files")}</td></tr>`;
   if (ist === 7 && !cards && list.length) rows.insertAdjacentHTML("afterbegin", ["new", "done"].map((k) =>
@@ -1158,8 +1161,8 @@ async function drawQuickPrint() {
     S.qpManual = digits ? +digits : null;
     $("#qpReset").classList.toggle("hidden", S.qpManual == null || S.qpManual === S.qpCalc);
   };
-  $("#qpPrice").onblur = () => {   // a typed price is rounded to the nearest 250, like the computed one
-    if (S.qpManual) S.qpManual = Math.max(250, Math.round(S.qpManual / 250) * 250);   // 100 → 250, not free
+  $("#qpPrice").onblur = () => {   // a typed price is rounded up to 250, like the computed one
+    if (S.qpManual) S.qpManual = Math.ceil(S.qpManual / 250) * 250;   // 100 → 250, 300 → 500
     $("#qpReset").classList.toggle("hidden", S.qpManual == null || S.qpManual === S.qpCalc);
     $("#qpPrice").value = fmtNum(S.qpManual ?? S.qpCalc ?? 0);
   };
@@ -1633,13 +1636,12 @@ async function drawViewer() {
   const imgCount = tickedImgs.length || (f.kind === "image" ? 1 : 0);
   box.innerHTML = `
   <div class="card vhead">
-    <h3 class="step-h">${stepH(2, "step_edit")}</h3>
+    <h3 class="step-h">${stepH(2, "step_edit")}<span class="badge info" id="pgSel"></span></h3>
     <div class="row"><div class="grow" style="min-width:0"><b class="fname-big" title="${esc(f.name)}">${esc(f.name)}</b>
       <small class="dim">${f.pages} ${t("pages")} · ${fmtSize(f.size)} · ${srcLabel(f.source)} · ${fmtTime(f.created)}</small></div>
       <button class="btn sm" id="vPreview" title="${t("preview_file_d")}">${mi("view")} ${t("preview_file")}</button>
       <button class="btn sm ghost" id="vMore" aria-haspopup="menu" title="${t("more")}" aria-label="${t("more")}">${mi("more")}</button></div>
     <div class="cmdbar">
-      <span class="badge info" id="pgSel"></span>
       ${ddBtn("ddSel", "select", t("dd_select"))}
       ${ddBtn("ddRot", "rotate", t("dd_rotate"), 'data-need-sel')}
       ${ddBtn("ddPages", "page", t("tools_pages"), 'data-need-sel')}
@@ -1653,10 +1655,10 @@ async function drawViewer() {
     </div>
   </div>
   <div class="pages" id="pages">${Array.from({ length: f.pages }, (_, i) => `
-    <div class="pg ${S.vsel.pages.has(i) ? "sel" : ""}" data-i="${i}" draggable="true"><span class="chk">✓</span><div class="thumb"><img data-src="${i}" alt=""></div><small>${i + 1}</small></div>`).join("")}</div>
+    <div class="pg ${S.vsel.pages.has(i) ? "sel" : ""}" data-i="${i}" draggable="true"><span class="chk">${mi("check")}</span><div class="thumb"><img data-src="${i}" alt=""></div><small>${i + 1}</small></div>`).join("")}</div>
   <p class="hint">${t("pg_hint")}</p>`;
   const drawSel = () => {
-    $("#pgSel").textContent = t("pg_sel_n", { n: S.vsel.pages.size });
+    $("#pgSel").textContent = S.vsel.pages.size ? t("pg_sel_n", { n: S.vsel.pages.size }) : "";   // empty badge hides itself
     $$(".pg").forEach((el) => el.classList.toggle("sel", S.vsel.pages.has(+el.dataset.i)));
     $$("[data-need-sel]").forEach((b) => (b.disabled = !S.vsel.pages.size));
     qpUpdate();   // the quick print panel prints just the picked pages
@@ -1686,9 +1688,9 @@ async function drawViewer() {
     edited(() => api("page_op", f.id, op, pages, a, null));
   };
   $("#ddRot").onclick = (e) => popMenu(e.currentTarget, [
-    { label: `↺ ${t("rot_left")}`, fn: () => pageOp("rotate", 270) },
-    { label: `↻ ${t("rot_right")}`, fn: () => pageOp("rotate", 90) },
-    { label: `⇅ ${t("rot_180")}`, fn: () => pageOp("rotate", 180) }]);
+    { icon: "rotleft", label: t("rot_left"), fn: () => pageOp("rotate", 270) },
+    { icon: "rotate", label: t("rot_right"), fn: () => pageOp("rotate", 90) },
+    { icon: "flip", label: t("rot_180"), fn: () => pageOp("rotate", 180) }]);
   $("#ddPages").onclick = (e) => popMenu(e.currentTarget, [
     { icon: "copy", label: t("dup_pages"), fn: () => pageOp("duplicate") },
     "-",
@@ -2215,10 +2217,10 @@ async function drawInlinePreview(o) {
   }, { root: box, rootMargin: "300px" });
   $$("img[data-pv]", box).forEach((img) => pvObs.observe(img));
 }
-// same rule as the calculator: one-sided per face, two-sided per sheet, rounded to the nearest 250
+// same rule as the calculator: one-sided per face, two-sided per sheet, rounded up to 250
 function jobPrice(s) {
   const P = S.settings.prices, k = s.color ? "color" : "mono";
-  return Math.round((s.one_sided * (+P[k + "1"] || 0) + s.two_sided * (+P[k + "2"] || 0)) / 250) * 250;
+  return Math.ceil((s.one_sided * (+P[k + "1"] || 0) + s.two_sided * (+P[k + "2"] || 0)) / 250) * 250;
 }
 async function sendPrint() {
   const btn = $("#pSend");
@@ -2423,7 +2425,7 @@ function drawCalc() {
     let sum = 0;
     for (const k of LINES) { const v = (+c[k] || 0) * (+P[k] || 0); sum += v; $(`[data-amt=${k}]`, card).textContent = fmtNum(v); }
     sum += +c.extra || 0;
-    const rounded = Math.round(sum / 250) * 250;
+    const rounded = Math.ceil(sum / 250) * 250 || 0;   // || 0: never "-0"
     $("#cTotal").textContent = `${fmtNum(rounded)} ${P.currency}`;
     $("#cExact").textContent = rounded !== sum ? `${t("calc_rounded")} · ${t("calc_exact", { v: fmtNum(sum) })}` : t("calc_rounded");
     S.calcTotal = rounded;
