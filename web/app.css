@@ -33,6 +33,44 @@
   --shadow: none; --float: 0 10px 30px rgba(0,0,0,.5); --scrim: rgba(0,0,0,.6); --r: 6px; --rp: 10px;
 }
 
+/* Extra themes picked in Settings: variables only. night-* sit on top of the dark set (status colours come from it). */
+:root[data-palette="indigo"], .pal[data-palette="indigo"] {
+  --bg: #eef0fa; --panel: #ffffff; --panel2: #f5f6fd; --line: #dcdff0; --line2: #bcc1e0; --text: #171a33; --dim: #545a7a; --accent: #3730a3; --accent2: #e7e7fb; --fill: #3730a3; --fill-hover: #2c2688; --hover: #eceefa; --side: #ffffff; --r: 8px; --rp: 14px;
+}
+:root[data-palette="emerald"], .pal[data-palette="emerald"] {
+  --bg: #eef4f1; --panel: #ffffff; --panel2: #f4f9f6; --line: #d8e5de; --line2: #b7cec3; --text: #10221b; --dim: #4a6157; --accent: #0f6b4c; --accent2: #ddf1e8; --fill: #0f6b4c; --fill-hover: #0a543b; --hover: #e8f2ed; --side: #f8fcfa; --r: 6px; --rp: 10px;
+}
+:root[data-palette="maroon"], .pal[data-palette="maroon"] {
+  --bg: #f6f1f1; --panel: #ffffff; --panel2: #faf6f6; --line: #eadcdd; --line2: #d3babd; --text: #2a1215; --dim: #6b5155; --accent: #8f1d33; --accent2: #f8e3e7; --fill: #8f1d33; --fill-hover: #731628; --hover: #f4eaeb; --side: #ffffff; --r: 4px; --rp: 6px;
+}
+:root[data-palette="violet"], .pal[data-palette="violet"] {
+  --bg: #f3f0f9; --panel: #ffffff; --panel2: #f8f6fd; --line: #e3dcf1; --line2: #c7bbe2; --text: #201533; --dim: #5d5275; --accent: #6d28d9; --accent2: #eee6fd; --fill: #6d28d9; --fill-hover: #5b1fbe; --hover: #efeafa; --side: #fbf9ff; --r: 12px; --rp: 18px;
+}
+:root[data-palette="teal"], .pal[data-palette="teal"] {
+  --bg: #ecf4f6; --panel: #ffffff; --panel2: #f3f9fa; --line: #d5e6ea; --line2: #b1ced5; --text: #0d2228; --dim: #47636a; --accent: #0e6b7c; --accent2: #dbf0f4; --fill: #0e6b7c; --fill-hover: #0a5664; --hover: #e5f1f3; --side: #ffffff; --r: 8px; --rp: 12px;
+}
+:root[data-palette="orange"], .pal[data-palette="orange"] {
+  --bg: #f5f3f1; --panel: #ffffff; --panel2: #faf8f7; --line: #e7e2de; --line2: #cdc5bf; --text: #1f1a17; --dim: #625a54; --accent: #b0470c; --accent2: #fdeadd; --fill: #b0470c; --fill-hover: #8f3808; --hover: #f1edea; --side: #ffffff; --r: 6px; --rp: 10px;
+}
+:root[data-palette="graphite"], .pal[data-palette="graphite"] {
+  --bg: #e9e9eb; --panel: #ffffff; --panel2: #f4f4f5; --line: #d6d6da; --line2: #ababb3; --text: #111113; --dim: #4f4f57; --accent: #18181b; --accent2: #e4e4e7; --fill: #18181b; --fill-hover: #000000; --hover: #ececee; --side: #f7f7f8; --r: 2px; --rp: 2px;
+}
+:root[data-palette="berry"], .pal[data-palette="berry"] {
+  --bg: #f8f0f5; --panel: #ffffff; --panel2: #fcf6fa; --line: #eedae6; --line2: #d9b6cc; --text: #2b1222; --dim: #6e4e62; --accent: #a8155f; --accent2: #fbe3ef; --fill: #a8155f; --fill-hover: #8a0f4d; --hover: #f6e9f1; --side: #ffffff; --r: 20px; --rp: 18px;
+}
+:root[data-palette="night-blue"], .pal[data-palette="night-blue"] {
+  --bg: #0c1222; --panel: #131b30; --panel2: #19233d; --line: #263252; --line2: #3d4b73; --text: #e9edf8; --dim: #9aa6c6; --accent: #8fb0ff; --accent2: #1d2c57; --fill: #3560d8; --fill-hover: #4672ea; --hover: #1c2743; --side: #0f1628; --r: 8px; --rp: 12px;
+}
+:root[data-palette="night-green"], .pal[data-palette="night-green"] {
+  --bg: #0b1310; --panel: #121d18; --panel2: #18261f; --line: #22352c; --line2: #385244; --text: #e8f3ed; --dim: #92ab9f; --accent: #55d39b; --accent2: #123526; --fill: #0f7a54; --fill-hover: #128c61; --hover: #1a2a22; --side: #0e1714; --r: 6px; --rp: 10px;
+}
+:root[data-palette="night-amber"], .pal[data-palette="night-amber"] {
+  --bg: #0e0e0f; --panel: #181819; --panel2: #202022; --line: #2d2d30; --line2: #47474c; --text: #f2f2f3; --dim: #a6a6ad; --accent: #f7b840; --accent2: #37290a; --fill: #a85a07; --fill-hover: #bd6709; --hover: #262629; --side: #121213; --r: 4px; --rp: 8px;
+}
+:root[data-palette="night-violet"], .pal[data-palette="night-violet"] {
+  --bg: #120e1c; --panel: #1b1529; --panel2: #231c35; --line: #322849; --line2: #4d406c; --text: #efeaf9; --dim: #aca0c8; --accent: #c4a5ff; --accent2: #30215a; --fill: #7440d6; --fill-hover: #8452e6; --hover: #2a2140; --side: #161122; --r: 12px; --rp: 16px;
+}
+
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--bg); color: var(--text); font: 14px/1.6 "Cairo", "Segoe UI", Tahoma, sans-serif;
@@ -640,6 +678,14 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 #drawer > #pform { margin: 0 0 12px; }
 
 /* ================================================================ 2.20 Inbox list looks (Settings → المظهر → شكل الوارد) */
+.pal-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.pal { display: grid; gap: 5px; justify-items: center; padding: 7px 4px; border: 1px solid var(--line); border-radius: var(--r);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.pal i { display: flex; justify-content: center; gap: 4px; width: 100%; max-width: 74px; padding: 5px; border-radius: 6px; background: var(--bg); }
+.pal i b { width: 14px; height: 14px; border-radius: 50%; background: var(--fill); }
+.pal i b:nth-child(2) { background: var(--accent2); }
+.pal i b:nth-child(3) { background: var(--panel); box-shadow: 0 0 0 1px var(--line2); }
+.pal.on { outline: 2px solid var(--fill); outline-offset: 1px; font-weight: 700; }
 .ist-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 4px; }
 .ist-opt { display: grid; gap: 5px; justify-items: center; padding: 7px 4px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel); color: var(--text); cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap; }

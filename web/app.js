@@ -167,6 +167,7 @@ const I18N = {
   sel_bar: ["الملفات المحددة", "Selected files"], merge_short: ["دمج", "Merge"], tab_printing: ["يطبع {d} من {n}", "Printing {d} of {n}"],
   sb_printers: ["{n} من {all} طابعات جاهزة", "{n} of {all} printers ready"], sb_phone_on: ["استقبال الموبايل شغّال", "Phone upload on"],
   sb_phone_off: ["استقبال الموبايل مطفأ", "Phone upload off"], sb_queue: ["بالطابور: {n}", "In queue: {n}"],
+  palette: ["الثيمات", "Themes"], pal_indigo: ["نيلي", "Indigo"], pal_emerald: ["زمرّدي", "Emerald"], pal_maroon: ["عنّابي", "Maroon"], pal_violet: ["بنفسجي", "Violet"], pal_teal: ["فيروزي", "Teal"], pal_orange: ["برتقالي", "Orange"], pal_graphite: ["جرافيت", "Graphite"], pal_berry: ["توتي", "Berry"], pal_night_blue: ["ليل أزرق", "Blue night"], pal_night_green: ["ليل أخضر", "Green night"], pal_night_amber: ["فحمي وكهرمان", "Charcoal amber"], pal_night_violet: ["ليل أرجواني", "Violet night"],
   g_look: ["المظهر واللغة", "Look & language"], theme: ["المظهر", "Theme"], language: ["اللغة", "Language"],
   preview_file: ["معاينة", "Preview"], preview_file_d: ["عرض الملف بحجم كبير صفحة صفحة (أو نقرتين على أي صفحة)", "View the file large, page by page (or double-click a page)"],
   src_mobile: ["موبايل", "Phone"],
@@ -472,12 +473,17 @@ function popMenu(anchor, items) {
 }
 // a toolbar button that opens a dropdown: label + small ▾
 const ddBtn = (id, icon, label, extra = "") => `<button class="btn sm" id="${id}" aria-haspopup="menu" ${extra}>${icon ? mi(icon) : ""} ${label} ${mi("down", "dd")}</button>`;
+// extra colour themes (web/app.css [data-palette]); "night-" ones are dark
+const PALETTES = ["indigo", "emerald", "maroon", "violet", "teal", "orange", "graphite", "berry", "night-blue", "night-green", "night-amber", "night-violet"];
 function applyTheme(mode) {
   if (mode === "glass") mode = "light";   // the glass theme was retired
   try { localStorage.setItem("copypro.theme", mode); } catch (e) { /* private mode */ }
-  const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark = mode === "dark" || mode.startsWith("night-") || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  if (PALETTES.includes(mode)) document.documentElement.setAttribute("data-palette", mode);
+  else document.documentElement.removeAttribute("data-palette");
   $$("#themeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+  $$("#palPick .pal").forEach((b) => { b.classList.toggle("on", b.dataset.palette === mode); b.setAttribute("aria-checked", b.dataset.palette === mode); });
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyTheme(S.settings.theme || "light"));
 
@@ -708,6 +714,8 @@ function openSettings() {
   d.innerHTML = `<div class="drawer-head"><h2 class="grow">${t("settings")}</h2><button class="icon-btn" id="drClose" title="${t("close")}" aria-label="${t("close")}">${mi("close")}</button></div>
     ${grp(mi("view"), "g_look", `<div class="set-grid"><span>${t("theme")}</span><div class="seg" id="themeSeg">${["light", "dark", "system"]
       .map((m) => `<button data-m="${m}">${t("th_" + m)}</button>`).join("")}</div>
+      <span>${t("palette")}</span><div class="pal-pick" id="palPick" role="radiogroup" aria-label="${t("palette")}">${PALETTES.map((p) =>
+        `<button type="button" role="radio" class="pal" data-palette="${p}"><i aria-hidden="true"><b></b><b></b><b></b></i>${t("pal_" + p.replace("-", "_"))}</button>`).join("")}</div>
       <span>${t("language")}</span><div class="seg" id="langSeg"><button data-l="ar">العربية</button><button data-l="en">English</button></div>
       <span>${t("ist")}</span><div><div class="ist-pick" id="istPick" role="radiogroup" aria-label="${t("ist")}">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) =>
         `<button type="button" role="radio" data-ist="${n}" class="ist-opt ist-p${n}"><i aria-hidden="true"><b></b><b></b><b></b></i>${t("ist_" + n)}</button>`).join("")}</div>
@@ -724,6 +732,7 @@ function openSettings() {
   $("#drClose").onclick = closeSettings;
   resizable(d, { prop: "--w-drawer", edge: "start", min: 420, max: 960 });   // innerHTML above removed the old handle
   $$("#themeSeg button").forEach((b) => (b.onclick = () => saveSetting({ theme: b.dataset.m }).then(() => applyTheme(b.dataset.m))));
+  $$("#palPick .pal").forEach((b) => (b.onclick = () => saveSetting({ theme: b.dataset.palette }).then(() => applyTheme(b.dataset.palette))));
   applyTheme(S.settings.theme || "light");
   const istOn = () => $$("#istPick [data-ist]").forEach((b) => {
     const on = +b.dataset.ist === istNow();
