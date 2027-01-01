@@ -52,7 +52,24 @@ def expect(code, fn, *a):
     raise AssertionError(f"expected {code}")
 
 
+def test_install_runs():
+    """The real command line, with stand-ins for the installer and the app: both must start (paths with a space)."""
+    import time
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "a folder"
+        d.mkdir()
+        for name, mark in (("setup.cmd", "installed"), ("app.cmd", "started")):
+            (d / name).write_text(f'@echo ok > "%~dp0{mark}"\n@exit\n')
+        update.install(d / "setup.cmd", d / "app.cmd")
+        end = time.time() + 20
+        while time.time() < end and not (d / "started").exists():
+            time.sleep(0.2)
+        assert (d / "installed").exists() and (d / "started").exists(), "the installer command did not run"
+        time.sleep(0.5)   # let cmd leave the folder before it is removed
+
+
 def test_all():
+    test_install_runs()
     real = update.urllib.request.urlopen
     tmp = Path(tempfile.mkdtemp())
     try:

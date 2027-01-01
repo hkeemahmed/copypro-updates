@@ -91,5 +91,6 @@ def download(info, folder, progress=None, timeout=30):
 def install(installer, exe):
     """Run the checked installer silently in a detached shell, then start CopyPro again; the caller quits right after."""
     cmd = f'start "" /wait "{installer}" /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS & start "" "{exe}"'
-    subprocess.Popen(["cmd", "/c", cmd], creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+    # one string, not a list: a list is quoted with \" which cmd does not understand (the installer never started)
+    subprocess.Popen(f'cmd /s /c "{cmd}"', creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
                      close_fds=True)

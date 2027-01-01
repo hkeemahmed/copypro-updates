@@ -366,9 +366,9 @@ function toast(msg, kind = "", action = null, ms = 2500) {
     el.appendChild(b);
     ms = 5000;
   }
-  ms = Math.min(ms, action ? 5000 : kind === "err" ? 4000 : 2500);   // short and quiet: errors and offers stay a little longer
+  if (kind !== "busy") ms = Math.min(ms, action ? 5000 : kind === "err" ? 4000 : 2500);   // short and quiet: errors and offers stay a little longer
   $("#toasts").appendChild(el);
-  $$("#toasts .toast:not(.err)").slice(0, -2).forEach((x) => x.remove());   // files arriving together must not cover the pages
+  $$("#toasts .toast:not(.err):not(.busy)").slice(0, -2).forEach((x) => x.remove());   // files arriving together must not cover the pages
   setTimeout(() => el.remove(), ms);
 }
 function modal(title, body, buttons, wide = false) {
@@ -1334,11 +1334,12 @@ async function installUpdate() {
   const ok = await confirmBox(`${t("upd_q", { v: esc(u.version), now: esc(S.version) })}${busy ? `<p class="note">${t("upd_busy")}</p>` : ""}
     ${u.notes ? `<p class="dim small" style="white-space:pre-line">${esc(u.notes)}</p>` : ""}`, t("upd_go"));
   if (!ok) return;
-  toast(t("upd_downloading"), "", null, 60000);
+  toast(t("upd_downloading"), "busy", null, 30 * 60000);   // stays until the download ends
   try {
     const r = await api("update_install");
     toast(r.installed ? t("upd_closing") : t("upd_dev"), "ok", null, 8000);
   } catch (e) { fail(e); }
+  $$("#toasts .busy").forEach((x) => x.remove());
 }
 
 // ---------------------------------------------------------------- print several files (each its own settings)
