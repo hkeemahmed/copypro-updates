@@ -487,7 +487,11 @@ td.acts { white-space: nowrap; text-align: end; }
 
 .sum-price { margin-inline-start: auto; }
 table.batch td { padding: 6px; }
-table.batch select { padding: 4px 6px; }
+table.batch select { padding: 4px 6px; padding-inline-end: 1.9rem; }   /* room for the arrow */
+.modal.wide:has(table.batch) { width: min(1300px, 97vw); }
+.sp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.sp-chip { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r); }
+.sp-chip b { font-size: 12px; color: var(--accent); }
 table.batch tfoot td { background: var(--panel2); border-top: 2px solid var(--line); position: sticky; bottom: 0; }
 td.acts .del-btn { margin-inline-start: 4px; }
 
@@ -678,6 +682,18 @@ input:focus, select:focus { border-color: var(--accent); border-bottom: 1px soli
 #drawer > #pform { margin: 0 0 12px; }
 
 /* ================================================================ 2.20 Inbox list looks (Settings → المظهر → شكل الوارد) */
+.qp-split { display: flex; flex-direction: column; gap: 12px; }
+/* a shared job makes the panel long: it scrolls by itself and the print button stays in reach */
+.qprint:has(.qp-split) { max-height: calc(100vh - 66px); overflow-y: auto; }
+.qprint:has(.qp-split) > * { flex-shrink: 0; }
+.qprint:has(.qp-split) #qpSend { position: sticky; bottom: 0; box-shadow: 0 16px 0 var(--panel), 0 -6px 0 var(--panel); }
+.sp-pr { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.sp-pr .grow { min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.sp-pr small { font-size: 11.5px; }
+.sp-pr b { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.sp-files { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow: auto; }
+.sp-file { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.sp-file > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; text-align: start; }
 .pal-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .pal { display: grid; gap: 5px; justify-items: center; padding: 7px 4px; border: 1px solid var(--line); border-radius: var(--r);
   background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }

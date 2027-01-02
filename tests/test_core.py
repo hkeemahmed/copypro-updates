@@ -1,6 +1,7 @@
 """Core self-check. Uses only the simulated printer: nothing is sent to a real printer.
 Run: python tests/test_core.py"""
 import sys
+import threading
 import tempfile
 import time
 from pathlib import Path
@@ -285,6 +286,27 @@ def test_all():
     assert first["state"] == second["state"] == "completed" and first["total"] == 10 and second["color"], (first, second)
     assert Path(first["outputs"][-1]).stat().st_mtime <= Path(second["outputs"][0]).stat().st_mtime  # printed in order
     expect_error("bad_copies", mgr.submit_batch, [{"printer": printing.SIM, "files": [a["id"]], "copies": 0}])
+
+    # shared between printers: different printers work at once, one printer keeps its own order
+    real = printing.list_printers, printing.capabilities, printing.Job._send
+    fake = lambda n: {"name": n, "flags": []}
+    printing.list_printers = lambda: [fake("A"), fake("B")]
+    printing.capabilities = lambda n: {"duplex": True, "color": True, "papers": []}
+    together, log = threading.Barrier(2, timeout=10), []
+
+    def send(job, part):
+        if not any(p == job.printer for p, _ in log):
+            together.wait()          # only passes if A and B are sending at the same moment
+        log.append((job.printer, job.id))
+
+    printing.Job._send = send
+    try:
+        s = mgr.submit_batch([{"printer": p, "files": [img["id"]]} for p in ("A", "B", "A")], "split")
+        done = [wait(mgr, x["id"]) for x in s["jobs"]]
+        assert [d["state"] for d in done] == ["completed"] * 3, done
+        assert [j for p, j in log if p == "A"] == [s["jobs"][0]["id"], s["jobs"][2]["id"]], log
+    finally:
+        printing.list_printers, printing.capabilities, printing.Job._send = real
 
     # page editing + undo (a = 5 landscape pages)
     sizes0 = pdftools.page_sizes(a["path"])

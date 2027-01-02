@@ -296,6 +296,10 @@ def write_raster(doc, path, kind, options):
 
 
 # ---------------- job runner ----------------
+# MuPDF is not thread-safe and several printers now print at once: one job renders at a time, sending stays parallel
+RENDER = threading.RLock()
+
+
 class Job:
     _ids = 0
 
@@ -363,6 +367,10 @@ class Job:
         return faces
 
     def _compose(self, faces):
+        with RENDER:
+            return self._compose_locked(faces)
+
+    def _compose_locked(self, faces):
         out = pymupdf.open()
         W, H = self.paper_wh
         for e in faces:
@@ -462,6 +470,10 @@ class Job:
             win32gui.DeleteDC(hdc)
 
     def _draw(self, hdc, e, dpi, hw, hh, pw, ph, ox, oy):
+        with RENDER:
+            self._draw_locked(hdc, e, dpi, hw, hh, pw, ph, ox, oy)
+
+    def _draw_locked(self, hdc, e, dpi, hw, hh, pw, ph, ox, oy):
         page = self._doc(e[0])[e[1]]
         w, h = page.rect.width, page.rect.height
         rot = self._rot(w, h)
@@ -638,7 +650,8 @@ class PrintManager:
         return {"job": job.info(), "warnings": warn}
 
     def submit_batch(self, items, group=None):
-        """Several files, each its own job, printed one after another (a failed file does not stop the rest)."""
+        """Several files, each its own job. Jobs for one printer print one after another, different printers
+        work at the same time (a failed file does not stop the rest)."""
         if not items:
             raise AppError("file_not_found")
         made = [self._make(o) for o in items]      # validate everything before anything prints
@@ -646,12 +659,16 @@ class PrintManager:
         for i, (job, _) in enumerate(made, 1):
             job.group, job.pending = [group, i, len(made)], True
 
-        def run_all():
-            for job, _ in made:
+        def run_all(queue):
+            for job in queue:
                 job.pending = False
                 job.thread = threading.current_thread()
                 job.run()
-        threading.Thread(target=run_all, daemon=True, name="batch").start()
+        queues = {}
+        for job, _ in made:
+            queues.setdefault(job.printer, []).append(job)
+        for queue in queues.values():
+            threading.Thread(target=run_all, args=(queue,), daemon=True, name="batch").start()
         return {"jobs": [j.info() for j, _ in made], "warnings": sorted({w for _, ws in made for w in ws})}
 
     def _make(self, opts, entries=None, name=None, record=True):

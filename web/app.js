@@ -137,6 +137,9 @@ const I18N = {
   qp_total: ["المجموع", "Total"], qp_print: ["طباعة", "Print"], qp_multi: ["{n} ملفات محددة", "{n} selected files"],
   qp_pages: ["{name} · {n} صفحات محددة", "{name} · {n} picked pages"],
   qp_multi_pages: ["{n} صفحة بالمجموع", "{n} pages in all"], qp_each: ["كل ملف بإعداده", "Each its own settings"],
+  sp_on: ["وزّع على الطابعات", "Share between printers"], sp_pick: ["الطابعات المشاركة", "Printers to use"],
+  sp_files: ["كل ملف على طابعة", "Each file on one printer"], sp_none: ["اختر طابعة تناسب هذه الإعدادات", "Pick a printer that can do these settings"],
+  sp_cant: ["لا تناسب الإعدادات", "can't do these settings"],
   qp_price_label: ["السعر", "Price"], qp_price_hint: ["السعر المحسوب. تقدر تكتب سعراً آخر لهذا الزبون", "The computed price. Type another one for this customer"],
   qp_price_reset: ["رجوع للسعر المحسوب", "Back to the computed price"],
   qp_unit_face: ["الوجه بـ {p}", "{p} a side"], qp_unit_sheet: ["الورقة بـ {p}", "{p} a sheet"],
@@ -1075,6 +1078,79 @@ function qpPayload() {
     range: pages.length ? "list" : "all", range_text: "", pages_list: pages, copies: fm.copies, collate: fm.collate,
     scale: fm.scale, separator: false };
 }
+// ---------- share several files between printers: every file stays whole on one printer ----------
+const splitCandidates = () => S.printers.filter((p) => S.settings.simulate || S.noPrinters || (!p.sim && p.conn !== "virtual"));
+function splitChosen() {
+  if (!S.splitPrinters) {
+    try { S.splitPrinters = JSON.parse(localStorage.getItem("copypro.split")) || []; } catch (e) { S.splitPrinters = []; }
+  }
+  return S.splitPrinters;
+}
+const splitActive = () => !!qpForm().split && S.ticked.length > 1 && splitCandidates().length > 1;   // off until switched on
+const splitFits = (name, o = qpForm()) => {
+  const c = S.caps?.[name];
+  return !!c && (!o.color || c.color) && (o.duplex === "none" || c.duplex) && (!c.papers.length || c.papers.includes(o.paper));
+};
+// jobs: [{ sheets, names (printers that can do it), hand (set by the user) }] -> printer per job and sheets per printer.
+// Largest job first onto the least loaded printer; a printer set by hand stays.
+function shareJobs(jobs) {
+  const load = {}, to = new Array(jobs.length).fill(null);
+  for (const j of jobs) for (const n of j.names) load[n] = 0;
+  jobs.forEach((j, i) => { if (j.names.includes(j.hand)) { to[i] = j.hand; load[j.hand] += j.sheets; } });
+  for (const i of jobs.map((_, i) => i).sort((a, b) => jobs[b].sheets - jobs[a].sheets)) {
+    if (to[i] || !jobs[i].names.length) continue;
+    to[i] = jobs[i].names.reduce((best, n) => (load[n] < load[best] ? n : best));
+    load[to[i]] += jobs[i].sheets;
+  }
+  return { to, load };
+}
+function splitPlan() {
+  const fm = qpForm(), per = fm.duplex !== "none" ? 2 : 1;
+  const names = splitCandidates().map((p) => p.name).filter((n) => splitChosen().includes(n) && splitFits(n));
+  const files = S.ticked.map(fileById).filter(Boolean).map((f) => ({ f, sheets: Math.ceil(f.pages / per) * fm.copies }));
+  const shared = shareJobs(files.map((x) => ({ sheets: x.sheets, names, hand: S.splitManual?.[x.f.id] })));
+  const to = Object.fromEntries(files.map((x, i) => [x.f.id, shared.to[i]]));
+  return { names, files, load: shared.load, to };
+}
+function splitTotals() {
+  const fm = qpForm(), two = fm.duplex !== "none";
+  let one = 0, both = 0, faces = 0;
+  for (const id of S.ticked) {
+    const n = fileById(id)?.pages || 0;
+    faces += n * fm.copies;
+    both += (two ? Math.floor(n / 2) : 0) * fm.copies;
+    one += (two ? n % 2 : n) * fm.copies;
+  }
+  return { sheets: one + both, faces, one_sided: one, two_sided: both, color: fm.color };
+}
+function drawSplit() {
+  const box = $("#qpSplit");
+  if (!box) return;
+  const plan = splitPlan(), chosen = splitChosen();
+  box.innerHTML = `<div class="field"><span>${t("sp_pick")}</span>${splitCandidates().map((p) =>
+    `<label class="check sp-pr"><input type="checkbox" value="${esc(p.name)}" ${chosen.includes(p.name) ? "checked" : ""}>
+      <span class="grow">${esc(printerLabel(p.name))}<small class="dim">${t("state_" + p.state)}${S.caps?.[p.name] && !splitFits(p.name) ? " · " + t("sp_cant") : ""}</small></span>
+      <b>${p.name in plan.load ? t("sheets_n", { n: fmtNum(plan.load[p.name]) }) : ""}</b></label>`).join("")}</div>
+    ${plan.names.length ? `<div class="field"><span>${t("sp_files")}</span><div class="sp-files">${plan.files.map((x) =>
+      `<div class="sp-file"><span title="${esc(x.f.name)}">${esc(x.f.name)}</span><select data-fid="${x.f.id}" aria-label="${esc(x.f.name)}">${plan.names.map((n) =>
+        `<option value="${esc(n)}" ${plan.to[x.f.id] === n ? "selected" : ""}>${esc(printerLabel(n))}</option>`).join("")}</select></div>`).join("")}</div></div>`
+      : `<span class="badge warn">${t("sp_none")}</span>`}`;
+  $$(".sp-pr input", box).forEach((c) => (c.onchange = () => {
+    S.splitPrinters = $$(".sp-pr input:checked", box).map((x) => x.value);
+    try { localStorage.setItem("copypro.split", JSON.stringify(S.splitPrinters)); } catch (e) { /* private mode */ }
+    qpUpdate();
+  }));
+  $$(".sp-file select", box).forEach((s) => (s.onchange = () => {
+    (S.splitManual || (S.splitManual = {}))[s.dataset.fid] = s.value;
+    qpUpdate();
+  }));
+}
+async function loadSplitCaps() {
+  S.caps = S.caps || {};
+  await Promise.all(splitCandidates().filter((p) => !S.caps[p.name]).map(async (p) => {
+    try { S.caps[p.name] = await api("printer_caps", p.name); } catch (e) { /* stays out of the plan */ }
+  }));
+}
 async function drawQuickPrint() {
   const box = $("#qprint");
   if (!box) return;
@@ -1093,7 +1169,9 @@ async function drawQuickPrint() {
     <button type="button" data-${k}="1" class="${on ? "on" : ""}" aria-pressed="${on}">${b}</button></div>`;
   box.innerHTML = `<h3 class="step-h">${stepH(3, "step_print")}</h3>
     <p class="dim small" id="qpWhat"></p>${multi}
-    <label class="field"><span>${t("printer")}</span><select id="qpPrinter">${S.printers.map((p) =>
+    ${S.qpMulti && splitCandidates().length > 1 ? `<label class="check"><span class="switch"><input type="checkbox" id="qpSplitOn" ${fm.split ? "checked" : ""}><span></span></span><b>${t("sp_on")}</b></label>` : ""}
+    ${splitActive() ? `<div id="qpSplit" class="qp-split"></div>` : ""}
+    <label class="field ${splitActive() ? "hidden" : ""}"><span>${t("printer")}</span><select id="qpPrinter">${S.printers.map((p) =>
       `<option value="${esc(p.name)}" ${p.name === fm.printer ? "selected" : ""}>${esc(printerLabel(p.name))} · ${t("state_" + p.state)}</option>`).join("")}</select></label>
     <div class="field"><span>${t("color")}</span>${seg("qc", t("c_mono"), t("c_color"), fm.color)}</div>
     <div class="field"><span>${t("duplex")}</span>${seg("qd", t("qp_one"), t("qp_two"), fm.duplex !== "none")}</div>
@@ -1112,7 +1190,13 @@ async function drawQuickPrint() {
     <button type="button" class="btn primary big" id="qpSend">${mi("print")} ${t("qp_print")}</button>`;
   // the panel redraws itself (innerHTML above), so its drag handle goes back on each time
   resizable(box, { prop: "--w-qp", edge: "start", min: 210, max: 460, keep: () => $("#viewer") });
+  if ($("#qpSplitOn")) $("#qpSplitOn").onchange = (e) => { fm.split = e.target.checked; S.splitManual = {}; drawQuickPrint(); };
   const caps = async () => {
+    if (splitActive()) {   // the chosen printers decide, not the single-printer box
+      await loadSplitCaps();
+      qpUpdate();
+      return;
+    }
     try {
       const c = await api("printer_caps", fm.printer);
       const two = $('[data-qd="1"]', box);
@@ -1151,8 +1235,16 @@ async function drawQuickPrint() {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const r = await api("print", qpPayload());
-      toast(t("job_sent"), "ok");
+      let r;
+      if (splitActive()) {
+        const plan = splitPlan(), o = qpPayload();
+        const items = plan.files.map((x) => ({ ...o, files: [x.f.id], printer: plan.to[x.f.id] }));
+        r = await api("print_batch", items, `${plan.files[0].f.name} +${plan.files.length - 1}`);
+        toast(t("batch_sent", { n: items.length }), "ok", { label: t("show_jobs"), fn: () => goPrint() });
+      } else {
+        r = await api("print", qpPayload());
+        toast(t("job_sent"), "ok");
+      }
       for (const w of r.warnings) toast(t(w), "");
       refreshStatus();
       if (S.ticked.length < 2) nextToPrint();
@@ -1183,6 +1275,14 @@ function qpUpdate() {
       if (document.activeElement !== $("#qpPrice")) $("#qpPrice").value = fmtNum(S.qpManual ?? price);
     };
     if (!o.files.length) { $("#qpSend").disabled = true; show(0, 0, 0); return; }
+    if (splitActive()) {
+      const s = splitTotals();
+      drawSplit();
+      show(s.sheets, s.faces, jobPrice(s));
+      $("#qpErr").classList.add("hidden");
+      $("#qpSend").disabled = !splitPlan().names.length;
+      return;
+    }
     try {
       const s = await api("summary", o);
       if (ver !== qpVer || !$("#qpSend")) return;
@@ -1359,21 +1459,25 @@ async function printSelected() {
   const def = S.printers.find((p) => p.default && !p.sim);
   let printer = S.form?.printer || ((S.settings.simulate || S.noPrinters || !def) ? SIM : def.name);
   let paper = S.form?.paper || "A4";
+  const canShare = splitCandidates().length > 1;
+  let share = canShare && !!S.form?.split;
   const opt = (v, label, sel) => `<option value="${v}" ${String(sel) === String(v) ? "selected" : ""}>${label}</option>`;
   const colorSel = (v) => `<select data-k="color">${opt("0", t("c_mono"), v ? 1 : 0)}${opt("1", t("c_color"), v ? 1 : 0)}</select>`;
   const duplexSel = (v) => `<select data-k="duplex">${["none", "long", "short"].map((d) => opt(d, t("d_" + d), v)).join("")}</select>`;
   const body = `
+    ${canShare ? `<label class="check" style="margin-bottom:10px"><span class="switch"><input type="checkbox" id="bShare" ${share ? "checked" : ""}><span></span></span><b>${t("sp_on")}</b></label>
+    <div id="bSharePr" class="sp-bar"></div>` : ""}
     <div class="f2" style="margin-bottom:10px">
-      <label class="field"><span>${t("printer")}</span><select id="bPrinter">${S.printers.map((p) => opt(p.name, `${esc(printerLabel(p.name))} — ${t("state_" + p.state)}`, printer)).join("")}</select></label>
+      <label class="field" id="bOnePr"><span>${t("printer")}</span><select id="bPrinter">${S.printers.map((p) => opt(p.name, `${esc(printerLabel(p.name))} — ${t("state_" + p.state)}`, printer)).join("")}</select></label>
       <label class="field"><span>${t("paper")}</span><select id="bPaper">${PAPERS.map((p) => opt(p, p, paper)).join("")}</select></label>
     </div>
     <div class="table-wrap" style="max-height:52vh"><table class="batch"><thead><tr><th>#</th><th>${t("col_file")}</th><th>${t("copies")}</th><th>${t("color")}</th>
-      <th>${t("duplex")}</th><th>${t("col_range")}</th><th>${t("col_sheets")}</th><th>${t("price")}</th><th></th></tr></thead>
+      <th>${t("duplex")}</th><th class="sp-col">${t("printer")}</th><th>${t("col_range")}</th><th>${t("col_sheets")}</th><th>${t("price")}</th><th></th></tr></thead>
       <tbody id="bRows"></tbody>
       <tfoot><tr class="apply-all"><td></td><td><b>${t("apply_all")}</b></td><td><input type="number" min="1" max="999" id="aCopies" placeholder="—"></td>
         <td><select id="aColor"><option value="">—</option>${opt("0", t("c_mono"))}${opt("1", t("c_color"))}</select></td>
         <td><select id="aDuplex"><option value="">—</option>${["none", "long", "short"].map((d) => opt(d, t("d_" + d))).join("")}</select></td>
-        <td colspan="4"><button class="btn sm" id="aApply">${t("apply_all")}</button></td></tr></tfoot></table></div>
+        <td class="sp-col"></td><td colspan="4"><button class="btn sm" id="aApply">${t("apply_all")}</button></td></tr></tfoot></table></div>
     <div class="summary" style="margin-top:10px"><span class="dim">${t("summary")}</span><b id="bSheets">—</b><span id="bFaces" class="dim"></span>
       <span class="sum-price"><span class="dim">${t("price")}</span> <b id="bPrice">—</b></span></div>`;
   const done = modal(t("batch_t", { n: rows.length }), body,
@@ -1382,8 +1486,41 @@ async function printSelected() {
   const goBtn = $$(".btn-row .btn", m).pop();
   const results = new Map();
   let timer = null;
+  // which printer each row goes to when shared; r.sheets comes from the last summary
+  const shareRows = () => {
+    const names = splitCandidates().map((p) => p.name).filter((n) => splitChosen().includes(n));
+    const jobs = rows.map((r) => ({ sheets: r.sheets || 0, names: names.filter((n) => splitFits(n, { ...r, paper })), hand: r.hand }));
+    const out = shareJobs(jobs);
+    rows.forEach((r, i) => { r.to = out.to[i]; });
+    return { jobs, load: out.load };
+  };
+  const drawShare = () => {
+    const pr = $("#bSharePr", m);
+    $("#bOnePr", m).classList.toggle("hidden", share);
+    $$(".sp-col", m).forEach((c) => c.classList.toggle("hidden", !share));
+    if (!pr) return;
+    pr.classList.toggle("hidden", !share);
+    if (!share) return;
+    const { jobs, load } = shareRows(), chosen = splitChosen();
+    pr.innerHTML = `<span class="dim">${t("sp_pick")}</span>${splitCandidates().map((p) =>
+      `<label class="check sp-chip"><input type="checkbox" value="${esc(p.name)}" ${chosen.includes(p.name) ? "checked" : ""}>
+        <span>${esc(printerLabel(p.name))} <small class="dim">${t("state_" + p.state)}</small></span>
+        <b>${p.name in load ? t("sheets_n", { n: fmtNum(load[p.name]) }) : ""}</b></label>`).join("")}`;
+    rows.forEach((r, i) => {
+      const cell = $(`#bRows tr[data-i="${i}"] [data-out=printer]`, m);
+      if (!cell) return;
+      cell.innerHTML = jobs[i].names.length
+        ? `<select data-k="hand" aria-label="${t("printer")}">${jobs[i].names.map((n) => opt(n, esc(printerLabel(n)), r.to)).join("")}</select>`
+        : `<span class="badge warn">${t("sp_none")}</span>`;
+    });
+    $$("input", pr).forEach((c) => (c.onchange = () => {
+      S.splitPrinters = $$("input:checked", pr).map((x) => x.value);
+      try { localStorage.setItem("copypro.split", JSON.stringify(S.splitPrinters)); } catch (e) { /* private mode */ }
+      refresh();
+    }));
+  };
   const items = () => rows.map((r) => ({
-    printer, paper, files: [r.fid], copies: r.copies, color: r.color, duplex: r.duplex,
+    printer: share ? r.to : printer, paper, files: [r.fid], copies: r.copies, color: r.color, duplex: r.duplex,
     range: r.range.trim() ? "custom" : "all", range_text: r.range, orientation: "auto", scale: "auto", collate: true,
   }));
   const draw = () => {
@@ -1392,13 +1529,14 @@ async function printSelected() {
       return `<tr data-i="${i}"><td class="tick-no">${i + 1}</td>
         <td class="fname" title="${esc(f.name)}">${fileIcon(f)}${esc(f.name)} <small class="dim">(${f.pages})</small></td>
         <td><input type="number" min="1" max="999" data-k="copies" value="${r.copies}" style="width:64px"></td>
-        <td>${colorSel(r.color)}</td><td>${duplexSel(r.duplex)}</td>
+        <td>${colorSel(r.color)}</td><td>${duplexSel(r.duplex)}</td><td class="sp-col" data-out="printer"></td>
         <td><input type="text" class="ltr" data-k="range" value="${esc(r.range)}" placeholder="${t("range_ph")}" style="width:110px"></td>
         <td data-out="sheets">—</td><td data-out="price">—</td>
         <td class="acts"><button class="icon-btn" data-mv="-1" title="${t("move_up")}" ${i ? "" : "disabled"}>▲</button>
           <button class="icon-btn" data-mv="1" title="${t("move_down")}" ${i < rows.length - 1 ? "" : "disabled"}>▼</button>
           <button class="icon-btn danger" data-rm title="${t("remove")}">✕</button></td></tr>`;
     }).join("");
+    drawShare();
     refresh();
   };
   const refresh = () => { clearTimeout(timer); timer = setTimeout(computeAll, 200); };
@@ -1409,6 +1547,7 @@ async function printSelected() {
       const tr = $(`#bRows tr[data-i="${i}"]`, m);
       try {
         const s = await api("summary", o);
+        rows[i] && (rows[i].sheets = s.sheets);
         sheets += s.sheets; faces += s.faces; price += jobPrice(s);
         if (tr) { $("[data-out=sheets]", tr).textContent = fmtNum(s.sheets); $("[data-out=price]", tr).textContent = fmtNum(jobPrice(s)); }
       } catch (e) {
@@ -1419,12 +1558,15 @@ async function printSelected() {
     $("#bSheets", m).textContent = t("sheets_n", { n: fmtNum(sheets) });
     $("#bFaces", m).textContent = t("faces_n", { n: fmtNum(faces) });
     $("#bPrice", m).textContent = `${fmtNum(price)} ${S.settings.prices.currency}`;
-    goBtn.disabled = bad || !rows.length;
+    if (share) await loadSplitCaps();
+    drawShare();
+    goBtn.disabled = bad || !rows.length || (share && rows.some((r) => !r.to));
     goBtn.textContent = t("print_all") + ` (${rows.length})`;
   };
   $("#bRows", m).addEventListener("input", (e) => {
     const k = e.target.dataset.k, r = rows[+e.target.closest("tr").dataset.i];
     if (!k) return;
+    if (k === "hand") { r.hand = e.target.value; drawShare(); return; }
     r[k] = k === "copies" ? parseInt(e.target.value, 10) || 0 : k === "color" ? e.target.value === "1" : e.target.value;
     refresh();
   });
@@ -1436,6 +1578,13 @@ async function printSelected() {
     draw();
   });
   $("#bPrinter", m).onchange = (e) => { printer = e.target.value; refresh(); };
+  if ($("#bShare", m)) $("#bShare", m).onchange = (e) => {
+    share = e.target.checked;
+    qpForm().split = share;
+    goBtn.disabled = true;   // until every row has its printer
+    drawShare();
+    refresh();
+  };
   $("#bPaper", m).onchange = (e) => { paper = e.target.value; refresh(); };
   $("#aApply", m).onclick = () => {
     const c = parseInt($("#aCopies", m).value, 10), col = $("#aColor", m).value, dup = $("#aDuplex", m).value;
@@ -1444,6 +1593,7 @@ async function printSelected() {
   };
   draw();
   if (!(await done) || !rows.length) return;
+  if (share) shareRows();   // settings changed a moment ago: assign again from what is on screen
   const first = fileById(rows[0].fid).name;
   try {
     const r = await api("print_batch", items(), rows.length > 1 ? `${first} +${rows.length - 1}` : first);
